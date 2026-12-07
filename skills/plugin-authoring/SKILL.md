@@ -66,7 +66,7 @@ Activate whenever context includes `.claude-plugin/`, `plugin.json`, `marketplac
 
 - Put `commands/`, `agents/`, `skills/`, or `hooks/` inside `.claude-plugin/` → **WRONG LOCATION** (components go at plugin root)
 - Add `"commands": "./commands/"` to plugin.json → **UNNECESSARY** (standard directories auto-discovered, this breaks things)
-- Use relative paths like `./scripts/format.sh` in hooks → **USE** `${CLAUDE_PLUGIN_ROOT}/scripts/format.sh`
+- Use relative paths like a relative script path in hooks → **USE** `${CLAUDE_PLUGIN_ROOT}` before the script path
 - Skip `/plugin-development:validate` before testing → **ALWAYS VALIDATE FIRST**
 - Forget `chmod +x` on hook scripts → **Scripts won't execute (silent failure)**
 - Use 'claude' or 'anthropic' in skill names → **RESERVED WORDS (will be rejected)**
