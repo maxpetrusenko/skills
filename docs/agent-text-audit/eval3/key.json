@@ -1,0 +1,32 @@
+{
+ "s0e38": {
+  "task": "humanizer",
+  "cond": "A",
+  "rep": 0
+ },
+ "s5176": {
+  "task": "humanizer",
+  "cond": "A",
+  "rep": 1
+ },
+ "se288": {
+  "task": "humanizer",
+  "cond": "A",
+  "rep": 2
+ },
+ "s1caf": {
+  "task": "humanizer",
+  "cond": "B",
+  "rep": 0
+ },
+ "sb6f4": {
+  "task": "humanizer",
+  "cond": "B",
+  "rep": 1
+ },
+ "sd7db": {
+  "task": "humanizer",
+  "cond": "B",
+  "rep": 2
+ }
+}

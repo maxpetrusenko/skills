@@ -13,9 +13,13 @@ Base: `45f86ef` (origin/main), tag `pre-agent-text-audit-2026-12-07` (pushed). B
 | 5r | dbbf004 | revert of commit 5 (restored the three skills pending the re-run) | `git revert dbbf004` |
 | 8 | 65826f4 | validators, required self-checks, tests, rules-to-checks rewrite | `git revert 65826f4` |
 | 9 | ea7ec33 | eval2 outcome: delete frontend-design, trim explainer-visuals references | `git revert ea7ec33` |
+| 10 | 44f9df9, 44e769e | humanizer load-bug note; frontmatter lint, 11 allowed-tools fixes, smoke-load script | `git revert 44e769e 44f9df9` |
+| 11 | f688b59 | delete humanizer (eval3) | `git revert f688b59` |
 | 7 | ad072cc | scorecard, rules-to-checks, eval files, REVERT.md | `git revert ad072cc` |
 
 Commit 5 (d2d76b8) was reverted by dbbf004, so the humanizer, explainer-visuals and frontend-design deletion is now only the part in ea7ec33 (frontend-design deleted, explainer-visuals references removed).
+
+Later fixes to scripts/smoke-load.py sit between 44e769e and f688b59; revert them with the commit they fix.
 
 Reverting commit 3 before commit 6 may conflict in scripts/check-skills.py; revert 6 first, then 3.
 

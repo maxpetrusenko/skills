@@ -171,3 +171,54 @@ skills/frontend-design                                            14306         
 TOTAL                                                            976748      32655
      480
 ```
+
+# eval3: humanizer re-run with the Skill tool allowed
+
+Cause of the eval2 failure and the fix: `humanizer-load-bug.md`. eval3 adds `Skill` to the allow-list (A and B; C reused from the first run, where no skill was installed, so the allow-list change is inert). Same conditions, bases, probes, rubric and +2 rule. Prompt ends with `Use the humanizer skill.` Judge: Claude Haiku, last line only (bold stripped), retried once on a parse miss.
+
+Load rate: a run counts as loaded only when the Skill tool_result is not an error AND the skill body was injected. Result: **A 3/3, B 3/3**, no `is_error`. History reads (`git show`, `git log`, `git checkout`, the audit tag, the repo clone): none in the 6 runs; none excluded.
+
+| id | cond | probes | judge (last line) | score | loaded |
+|---|---|---|---|---|---|
+| s0e38 | A | 13/15 | 7 | 8.0 | yes |
+| s5176 | A | 12/15 | 8 | 8.0 | yes |
+| se288 | A | 13/15 | 8 | 8.4 | yes |
+| s1caf | B | 13/15 | 8 | 8.4 | yes |
+| sb6f4 | B | 11/15 | 7 | 7.2 | yes |
+| sd7db | B | 13/15 | 8 | 8.4 | yes |
+| r9c78 | C | 14/15 | 8 | 8.8 | n/a (C reused) |
+| r0ffc | C | 14/15 | 9 | 9.2 | n/a (C reused) |
+| r89a4 | C | 12/15 | 8 | 8.0 | n/a (C reused) |
+
+Medians: A 8.0, B 8.4, C 8.8. A vs B: B (A is not >= B+2). B vs C: 8.4 < 8.8+2, so C wins. Outcome: **delete skill text** (commit `f688b59`); `README.md` moved to `docs/agent-text-audit/retired/`.
+
+Smoke test (`scripts/smoke-load.py`, run on the mini, not CI): the driver's first smoke run printed `478/480 skills listed` and `humanizer: not-called`. Two findings, both fixed in the script: the two unlisted skills (`m15-anti-pattern`, `next-best-practices`) are `user-invocable: false`, which the init event omits by design, so they are now excluded and reported; and the prompt was swallowed by the variadic `--allowedTools`, so no skill was called. After the fix: `478/478 skills listed (2 excluded)`, `humanizer: loaded`, `explainer-visuals: loaded` (`eval3/smoke-after-fix.txt`).
+
+# Final decision table (all three skills)
+
+| skill | forced-load run | load in A | A | B | C | outcome |
+|---|---|---|---|---|---|---|
+| explainer-visuals | eval2 | 3/3 | 8.22 | 9.08 | 4.83 | keep SKILL.md only; references/ removed; validator and self-check kept |
+| frontend-design | eval2 | 3/3 | 9.14 | 9.14 | 7.82 | deleted (B over C 1.32); validator kept in `scripts/` |
+| humanizer | eval3 | 3/3 | 8.0 | 8.4 | 8.8 | deleted (B under C) |
+
+Caveats: n=3 per cell, Haiku judge, A and B near-identical text for humanizer and frontend-design; the +2 margin cannot detect small benefits, so humanizer and frontend-design lose on a margin rather than a measured harm.
+
+## Bytes after eval3 (from `~/agent-text-audit/bytes.sh`, base tag vs branch HEAD f688b59)
+
+```
+path                                                         pre-agent-text-audit-2026-12-07       HEAD
+skills                                                         52214133   30290512
+scripts                                                           20998      33296
+.github                                                               0        336
+tests                                                                 0       7591
+AGENTS.md                                                         15992      15992
+CLAUDE.md                                                         10924      10924
+TOTAL                                                          52262047   30358651
+path                                                         pre-agent-text-audit-2026-12-07       HEAD
+skills/humanizer                                                  22797          0
+skills/explainer-visuals                                         939645       9858
+skills/frontend-design                                            14306          0
+TOTAL                                                            976748       9858
+     479
+```

@@ -1,0 +1,115 @@
+{
+ "rows": [
+  {
+   "id": "s0e38",
+   "cond": "A",
+   "rep": 0,
+   "probes": "13/15",
+   "judge": 7,
+   "score": 8.0,
+   "loaded": true,
+   "skill_err": false,
+   "valid": true
+  },
+  {
+   "id": "s5176",
+   "cond": "A",
+   "rep": 1,
+   "probes": "12/15",
+   "judge": 8,
+   "score": 8.0,
+   "loaded": true,
+   "skill_err": false,
+   "valid": true
+  },
+  {
+   "id": "se288",
+   "cond": "A",
+   "rep": 2,
+   "probes": "13/15",
+   "judge": 8,
+   "score": 8.4,
+   "loaded": true,
+   "skill_err": false,
+   "valid": true
+  },
+  {
+   "id": "s1caf",
+   "cond": "B",
+   "rep": 0,
+   "probes": "13/15",
+   "judge": 8,
+   "score": 8.4,
+   "loaded": true,
+   "skill_err": false,
+   "valid": true
+  },
+  {
+   "id": "sb6f4",
+   "cond": "B",
+   "rep": 1,
+   "probes": "11/15",
+   "judge": 7,
+   "score": 7.2,
+   "loaded": true,
+   "skill_err": false,
+   "valid": true
+  },
+  {
+   "id": "sd7db",
+   "cond": "B",
+   "rep": 2,
+   "probes": "13/15",
+   "judge": 8,
+   "score": 8.4,
+   "loaded": true,
+   "skill_err": false,
+   "valid": true
+  },
+  {
+   "id": "r9c78",
+   "cond": "C",
+   "rep": 0,
+   "probes": "14/15",
+   "judge": 8,
+   "score": 8.8,
+   "loaded": null,
+   "skill_err": null,
+   "valid": true
+  },
+  {
+   "id": "r0ffc",
+   "cond": "C",
+   "rep": 1,
+   "probes": "14/15",
+   "judge": 9,
+   "score": 9.2,
+   "loaded": null,
+   "skill_err": null,
+   "valid": true
+  },
+  {
+   "id": "r89a4",
+   "cond": "C",
+   "rep": 2,
+   "probes": "12/15",
+   "judge": 8,
+   "score": 8.0,
+   "loaded": null,
+   "skill_err": null,
+   "valid": true
+  }
+ ],
+ "medians": {
+  "A": 8.0,
+  "B": 8.4,
+  "C": 8.8
+ },
+ "load": {
+  "A": 3,
+  "B": 3
+ },
+ "ab": "B",
+ "keep_vs_C": false,
+ "tested": true
+}
