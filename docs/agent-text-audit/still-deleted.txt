@@ -1,3 +1,5 @@
+# Skill directories still deleted at branch HEAD vs tag pre-agent-text-audit-2026-12-07 (generated: git ls-tree base minus HEAD; 834 dirs).
+# Four more dirs lost text but kept code: artifacts-builder, elysiajs, pi-planning-with-files, resend (RETAINED.md).
 -21risk-automation
 -2chat-automation
 ably-automation
@@ -23,7 +25,6 @@ agenty-automation
 agiled-automation
 agility-cms-automation
 ahrefs-automation
-ai-elements
 ai-ml-api-automation
 aivoov-automation
 alchemy-automation
@@ -61,7 +62,6 @@ appdrag-automation
 appointo-automation
 appsflyer-automation
 appveyor-automation
-artifacts-builder
 aryn-automation
 ascora-automation
 ashby-automation
@@ -97,7 +97,6 @@ big-data-cloud-automation
 bigmailer-automation
 bigml-automation
 bigpicture-io-automation
-billing-automation
 bitquery-automation
 bitwarden-automation
 blackbaud-automation
@@ -160,7 +159,6 @@ cdr-platform-automation
 census-bureau-automation
 centralstationcrm-automation
 certifier-automation
-changelog-automation
 chaser-automation
 chatbotkit-automation
 chatfai-automation
@@ -174,7 +172,6 @@ clickmeeting-automation
 clockify-automation
 cloudcart-automation
 cloudconvert-automation
-cloudflare
 cloudflare-api-key-automation
 cloudflare-automation
 cloudflare-browser-rendering-automation
@@ -264,7 +261,6 @@ dynamics365-automation
 echtpost-automation
 elevenlabs-automation
 elorus-automation
-elysiajs
 emailable-automation
 emaillistverify-automation
 emailoctopus-automation
@@ -490,7 +486,6 @@ many_chat-automation
 mapbox-automation
 mapulus-automation
 mboum-automation
-mcp-apps-builder
 melo-automation
 mem-automation
 mem0-automation
@@ -501,7 +496,6 @@ metaads-automation
 metaphor-automation
 mezmo-automation
 microsoft-clarity-automation
-microsoft-foundry
 microsoft-tenant-automation
 microsoft_clarity-automation
 minerstat-automation
@@ -582,7 +576,6 @@ perplexityai-automation
 persistiq-automation
 pexels-automation
 phantombuster-automation
-pi-planning-with-files
 piggy-automation
 piloterr-automation
 pilvio-automation
@@ -627,17 +620,14 @@ realphonevalidation-automation
 recallai-automation
 recruitee-automation
 refiner-automation
-reka-ui
 remarkety-automation
 remote-retrieval-automation
-remotion-best-practices
 remove-bg-automation
 renderform-automation
 repairshopr-automation
 replicate-automation
 reply-automation
 reply-io-automation
-resend
 resend-automation
 respond-io-automation
 retailed-automation
@@ -659,7 +649,6 @@ sage-automation
 salesforce-marketing-cloud-automation
 salesforce-service-cloud-automation
 salesmate-automation
-sandbox-agent
 sap-successfactors-automation
 satismeter-automation
 scrape-do-automation
@@ -688,7 +677,6 @@ serpdog-automation
 serply-automation
 servicem8-automation
 sevdesk-automation
-shadcn-ui
 share-point-automation
 share_point-automation
 shipengine-automation
@@ -776,8 +764,6 @@ toneden-automation
 tpscheck-automation
 triggercmd-automation
 tripadvisor-content-api-automation
-tsdown
-turborepo
 turbot-pipes-automation
 turso-automation
 twelve-data-automation
@@ -800,8 +786,6 @@ vero-automation
 vestaboard-automation
 virustotal-automation
 visme-automation
-vue-debug-guides
-vueuse-functions
 waboxapp-automation
 wachete-automation
 waiverfile-automation

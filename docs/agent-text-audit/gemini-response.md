@@ -1,4 +1,4 @@
-# Response to the Gemini review: skills#5 (findings 11 and 15, skills parts)
+# Response to the Gemini reviews: skills#5 (round 1: findings 11 and 15; round 2: see the end)
 
 Policy: `~/.agent-fleet/audits/gemini-fix-policy.md`. Review: `REVIEW.md` findings 11 and 15, detail in `out-A.md`.
 
@@ -36,10 +36,34 @@ The 26 dangling-path skills deleted in commit 3 are restored; only the dead refe
 
 These 12 skills are library or vendor documentation with no machine-checkable upstream marker, so the deletion could not be justified as verifiably RESTATES. All restored. If Max wants them gone, they are the removal candidates (bytes at the base tag, from `bytes.sh`: 4,651,354 together): ai-elements, cloudflare, mcp-apps-builder, microsoft-foundry, reka-ui, remotion-best-practices, sandbox-agent, shadcn-ui, tsdown, turborepo, vue-debug-guides, vueuse-functions.
 
-## Pointer skills (commit 4): CONFIRMED, fixed with a registered check
+## Pointer skills (commit 4): superseded, restored in round 2
 
-`scripts/check-pointers.py` (CI runs `--online`): each of the 5 pointer skills must have `lint-targets` in its frontmatter, every target must be named in the body, and every target must exist on the npm registry (404 fails; a network error only warns). It ran on the mini: 17 targets, 0 problems. Tests: `tests/test_validators.py::Pointers` (pass, target missing from the body, missing `lint-targets`, 404 fails and 200 passes, the real repo pointers are well formed). The check proves the pointer resolves; it does not prove the consumer repo enables the rules, which stays a judgment point.
+Round 1 kept the cut and added `check-pointers.py`. Round 2 (below, finding 3) restored all five. `check-pointers.py` and its tests are removed.
 
 ## Still deleted (evidence holds)
 
 832 Composio wrappers and the byte-identical `composio-skills` bundle, nuxt, resend and elysiajs (marked upstream; their code files are restored), artifacts-builder and pi-planning-with-files (duplicates; code restored). See `deletion-evidence.md`.
+
+---
+
+# Round 2: Gemini v2 re-review (REVIEW-v2.md), commit 84f5cd2
+
+Each finding was reproduced first. Fix = regression test that fails on the old code and passes on the new; the fail-before output is `fail-before-proof.txt` (old check-skills.py, validators and smoke-load from 99dc254 run against the new tests).
+
+| # | finding | verdict | action |
+|---|---|---|---|
+| 15 (open) | explainer-visuals/references deleted on one HTML-only task | CONFIRMED | restored (14 files, 933,389 bytes), `SKILL.md` references them again, marked inconclusive-kept in the scorecard. The eval2 comparison measured SKILL.md only; the references were never exercised, so it cannot justify deleting them |
+| 1 | compound-docs `allowed-tools` with `#` comments | CONFIRMED (blocker) | `allowed-tools: Read, Write, Bash, Grep`; check-skills now fails on `#` inside `allowed-tools` (`CheckSkillsReview::test_hash_comment_in_allowed_tools_fails`, fails on the old script) |
+| 2 | artifacts-builder tarball deleted; orphan frontend-design LICENSE | CONFIRMED (blocker) | `shadcn-components.tar.gz` (19,967 bytes) restored; `docs/.../retired/frontend-design-LICENSE.txt` removed. The LICENSE of artifacts-builder is back where it was (the rename in the diff was the same blob) |
+| 3 | framework pointers; explainer references | CONFIRMED (blocker) | all 5 framework skills restored in full (7,408,486 bytes), listed as owner-decision removal candidates. `check-pointers.py` checked only that npm names exist, not that the consumer enforces the rules, so it could not support Policy 3b; removed with its tests and its CI step |
+| 7 | prose edits to dodge the path regex | CONFIRMED (major) | `skill-development` and `plugin-authoring` restored to their original text (their example paths are hypothetical); a `<!-- check-skills: example-paths -->` marker, honoured only when present in the file, skips the dangling-path rule for those files and for `explainer-visuals`; the rule itself is unchanged for every other file. Empty headings (`### Reference Files`, `## Scripts` and similar) removed in the restored skills that had them. Tests: `CheckSkillsReview::test_example_marker_skips_path_rule`, `DanglingPath` |
+| 8 | check-skills.py determinism and gaps | CONFIRMED (major) | near-duplicate sketch uses blake2b (same result under every `PYTHONHASHSEED`; test runs 3 seeds); frontmatter regex handles CRLF and requires the closing `---` at line end; fences parsed line by line (4-backtick fences containing 3-backtick blocks); nested `SKILL.md` frontmatter is checked; symlink and credential-file checks now run in RETAINED and nested dirs. Tests `CheckSkillsReview::*` (5 fail on the old script) |
+| 9 | validators bypassed or crashing | CONFIRMED (major) | both validators now resolve `:root` custom properties (`--bg`, `--font-body`), read colours only from `<style>` blocks and `style=""` attributes, accept only 3 or 6 hex digits, and detect plain white via `rgb()` or `var()`. Dark pages via variables, system fonts via `--font-body`, `rgb(255,255,255)` and `href="#bad"` or prose hex are covered by `ValidatorsReview` (4 fail on the old scripts) |
+| 10 | REVERT.md and stale docs | CONFIRMED (major) | `REVERT.md` regenerated: chronological SHAs through 84f5cd2, whole-branch revert and tag-restore recipes with explicit `git rm` of added files, every recipe tested in a throwaway worktree (see the file); `deleted-commit2.txt` and `deleted-commit3.txt` replaced by the generated `still-deleted.txt`; `inventory.md:27` placeholders filled; `rules-to-checks.md` rewritten for the restores (counts 35 rules, 5 NOT-CHECKABLE = 14%); `gate-mini.txt` cites the real HEAD |
+| 28 | temp dir leaks | CONFIRMED (minor) | `smoke-load.py` removes its temp dir in `finally` (`SmokeParsing::test_smoke_load_removes_its_tmpdir_even_on_error` fails on the old script); test helpers clean their dirs and the suite runs clean under `-W error::ResourceWarning` |
+
+Gate on the mini at 84f5cd2: `check-skills.py` 0 problems; 45 tests OK with `-W error::ResourceWarning`. Bytes (bytes.sh, mini): whole tree 52,262,047 at the tag, 46,360,774 at HEAD (5,901,273 removed, 11.3 percent), 525 skill directories at HEAD versus 1359 at the tag. The deletions that remain are the 832 Composio wrappers, the identical `composio-skills` bundle, nuxt, resend and elysiajs text, and artifacts-builder and pi-planning-with-files duplicates, each with evidence in `deletion-evidence.md`.
+
+## Removal candidates for Max (owner decision, none deleted)
+
+The 12 vendored-doc skills listed above plus the 5 framework skills (react-native-best-practices 6,616,960 bytes, nestjs-best-practices 353,997, vercel-react-best-practices 171,914, vercel-react-native-skills 155,046, vue-best-practices 110,569).

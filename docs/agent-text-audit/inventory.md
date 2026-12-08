@@ -24,7 +24,7 @@ Total agent-text bytes: 23,612,474 (SKILL.md alone: 7,870,542; reference/other m
 | RESTATES | 19 | 7,511,630 |
 | RESTATES* | 834 | 2,745,569 |
 
-`RESTATES*` = heuristic only: {auto} `*-automation` skills ({autob:,} bytes) are thin Composio toolkit wrappers; tool schemas come from the toolkit at runtime, not unreviewed per skill. Remaining skills are UNREVIEWED (not in top 30, never used).
+`RESTATES*` = heuristic only: 834 `*-automation` skills (2,745,569 bytes) matched the name pattern. 832 of them are thin Composio toolkit wrappers (verified later, `deletion-evidence.md`); `billing-automation` and `changelog-automation` are standalone guides and were restored; tool schemas come from the toolkit at runtime, not unreviewed per skill. Remaining skills are UNREVIEWED (not in top 30, never used).
 
 Class rationale: RESTATES = vendor/library docs the model or the library's own docs already hold (cloudflare, vueuse, reka-ui, resend, tsdown, elysiajs, shadcn-ui...). ENFORCEABLE = best-practice rule lists a linter/compiler/script can check (vercel-react-*, nestjs, react-native, vue-best-practices, azure-prepare; agent-teams-exec is already enforced by the fleet scheduler hook; post-media bin). JUDGMENT = taste/workflow guidance (humanizer, research, bizops, explainer-visuals, visual-studio).
 

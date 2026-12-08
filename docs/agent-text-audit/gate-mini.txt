@@ -1,4 +1,5 @@
-Gate on the mini (branch HEAD 82b25dd, ~/agent-text-audit/skills/repo):
+Gate on the mini (branch HEAD 84f5cd2, ~/agent-text-audit/skills/repo, nice):
 check-skills.py: 0 problem(s)
-python3 -m unittest discover -s tests: Ran 33 tests, OK
-check-pointers.py --online: 0 problem(s) (17 npm targets resolved, no WARN)
+python3 -W error::ResourceWarning -m unittest discover -s tests: Ran 45 tests in 20.669s, OK
+smoke-load temp dirs left in tmp after the test run: 0
+Docs-only commits after 84f5cd2 change no file the gate reads.

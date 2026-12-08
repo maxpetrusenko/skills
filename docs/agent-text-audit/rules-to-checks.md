@@ -1,14 +1,15 @@
 # Rules to checks (Step 2b)
 
-Scope: every rule in the agent-facing text that remains and was reviewed: root `CLAUDE.md` and `AGENTS.md`, and the skills that show use or were converted (research, bizops, plugin-authoring, post-media, visual-studio, agent-teams-exec, ui-ux-pro-max, explainer-visuals, and the 5 lint-pointer skills). The other ~470 skills were never opened in 60 days and were not reviewed rule by rule.
+Scope: every rule in the agent-facing text that remains and was reviewed: root `CLAUDE.md` and `AGENTS.md`, and the skills that show use or were converted (research, bizops, plugin-authoring, post-media, visual-studio, agent-teams-exec, ui-ux-pro-max, explainer-visuals). The 5 framework skills (nestjs, react, react-native, expo, vue best practices) were restored in full and are not reviewed rule by rule here. The other ~470 skills were never opened in 60 days and were not reviewed rule by rule.
 
-Status: CHECK = deterministic check in this repo with tests (fail fixture and pass fixture; proofs in `validators-proof.txt`, `check-skills-proof*.txt`). ENFORCED-ELSEWHERE (verified) = the file:line exists on the host named, read directly, not run. DELEGATED = enforced by an official lint config in the consumer repo. NOT-CHECKABLE = reason given. Preferences, workflow order and facts are listed under NOT-A-RULE and not counted.
+Status: CHECK = deterministic check in this repo with tests (fail fixture and pass fixture; proofs in `validators-proof.txt`, `check-skills-proof*.txt`). ENFORCED-ELSEWHERE (verified) = the file:line exists on the host named, read directly, not run. NOT-CHECKABLE = reason given. Preferences, workflow order and facts are listed under NOT-A-RULE and not counted.
 
 | source | rule | status | check or reason |
 |---|---|---|---|
 | CLAUDE.md | Each skill dir has SKILL.md with name and description | CHECK | scripts/check-skills.py; check-skills-proof.txt |
 | CLAUDE.md / plugin-authoring | Frontmatter name equals directory name | CHECK | scripts/check-skills.py; check-skills-proof-2b.txt |
 | CLAUDE.md | Paths a skill references must exist | CHECK | scripts/check-skills.py; check-skills-proof.txt |
+| CLAUDE.md / compound-docs | allowed-tools is one comma-separated line; a `#` comment inside it silently truncates the tool list | CHECK | scripts/check-skills.py; tests CheckSkillsReview::test_hash_comment_in_allowed_tools_fails |
 | CLAUDE.md | data/ holds auth state and is never committed | CHECK | scripts/check-skills.py credential-looking filename under data/; proof -2b |
 | research, planning-with-files | Referenced shell scripts are runnable | CHECK | scripts/check-skills.py executable bit; proof -2b |
 | visual-studio | Do not copy sub-skill content, link to it | CHECK | scripts/check-skills.py near-duplicate bodies >0.95; check-skills-proof.txt |
@@ -35,8 +36,6 @@ Status: CHECK = deterministic check in this repo with tests (fail fixture and pa
 | agent-teams-exec | Hard caps: llm-worker 5, active teams 3 | ENFORCED-ELSEWHERE (verified) | mini ~/.agent-fleet/bin/fleet/fleet_sched.py:39 (teams 3), :47 (llm-worker cap 5) |
 | agent-teams-exec | One holder for desktop, browser lane, repo, gpu-tts, heavy-build leases | ENFORCED-ELSEWHERE (verified) | mini ~/.agent-fleet/bin/fleet/fleet_sched.py:41-45 (cap 1 each) |
 | bizops | Outbound comms are draft-only or needs-Max, never auto | ENFORCED-ELSEWHERE (verified) | mini ~/.agent-fleet/bin/bizops-owner-tick:41, :393, :530 |
-| nestjs / react / react-native / expo / vue | Lint rules (hooks, a11y, strict TS, framework rules) | DELEGATED | official ESLint configs named in each SKILL.md; run in the consumer repo |
-| nestjs / react / react-native / expo / vue | Build and type gates (next build, expo-doctor, vue-tsc) | DELEGATED | tool commands named in each SKILL.md; run in the consumer repo |
 | bizops | Third-party sends only 8:00-22:00 recipient-local | NOT-CHECKABLE | policy text only (~/.agent-fleet/bizops/context/consent.md:23); no code gate found; candidate for a send-time clock guard |
 | bizops / AGENTS.md | Apply unslop before outbound text | NOT-CHECKABLE | no hook found that checks this; the unslop lint exists only inside the Johto approval path |
 | bizops | Keep raw phone numbers and emails out of shared notes | NOT-CHECKABLE | scan over this repo gives 28 false positives (example addresses); belongs in the manager repo's notes |
@@ -45,10 +44,9 @@ Status: CHECK = deterministic check in this repo with tests (fail fixture and pa
 
 ## Counts
 
-- Rules: 36
-- CHECK: 24
+- Rules: 35
+- CHECK: 25
 - ENFORCED-ELSEWHERE (verified): 5
-- DELEGATED: 2
 - NOT-CHECKABLE: 5 = 14% (target <= 20%: met)
 
 Two earlier ENFORCED-ELSEWHERE rows were dropped because no enforcing file:line was found: quiet hours and unslop (now NOT-CHECKABLE above). The agent-teams-exec sizing advice (2 teams of 2) is advice below the verified hard caps, so it moved to NOT-A-RULE.
@@ -61,6 +59,7 @@ Facts:
 
 Preferences and workflow order:
 - agent-teams-exec: team sizing advice (2 teams of 2 plus 1 worker), `project-task-worker` naming, stop idle teammates. bizops: run `bizops-context` first. visual-studio: intent or NO_IMAGE before drawing, director lines before render, two review rounds max. post-media: never fake UI, motion budget. ui-ux-pro-max: start with `--design-system`. CLAUDE.md: always use wrapper scripts, skip skills for topics Claude knows, skill evaluation criteria.
-- The 5 lint-pointer skills' judgment bullets (module boundaries, waterfalls, FlashList, composables): advice, needs profiling or taste.
+- 
+Note: `skills/frontend-design` and `skills/humanizer` were deleted by the ablation outcomes and restored after the Gemini review (inconclusive, kept); their rules are advice and not counted above. `scripts/validate-frontend.py` backs the ui-ux-pro-max rows (emoji, cursor, hover) as a proxy.
 
-Note: frontend-design was deleted by the forced-load re-run (scorecard, eval2). Its validator stays as `scripts/validate-frontend.py` because the ui-ux-pro-max rows (emoji, cursor, hover) use it as a proxy.
+The two DELEGATED rows (consumer-repo ESLint and build gates) were removed because the 5 framework skills they described were restored in full, so the rules are now prose in those skills again, not delegated.

@@ -141,7 +141,7 @@ Load rate: a run counts as loaded when the init event lists the skill AND the Sk
 | skill | load rate in A | A | B | C | A vs B | B vs C | outcome |
 |---|---|---|---|---|---|---|---|
 | humanizer | 0/3 | 8.00 | 8.80 | 8.80 | B (-0.80) | C (+0.00) | untested, kept (load rate in A 0/3) |
-| explainer-visuals | 3/3 | 8.22 | 9.08 | 4.83 | B (-0.86) | keep (+4.25) | keep B (SKILL.md only); references/ deleted (never opened) |
+| explainer-visuals | 3/3 | 8.22 | 9.08 | 4.83 | B (-0.86) | keep (+4.25) | keep B (SKILL.md only); references/ deleted (never opened); references restored after review, see the end |
 | frontend-design | 3/3 | 9.14 | 9.14 | 7.82 | B (+0.00) | C (+1.32) | delete skill text |
 
 Load detail: humanizer: 0/3 (Skill tool returned is_error for all 6 A/B runs: "Execute skill: humanizer"; the body was never injected); explainer-visuals: 3/3 (body injected in all 6 A/B runs); frontend-design: 3/3 (body injected in all 6 A/B runs).
@@ -239,3 +239,7 @@ Judge family: Claude Haiku for every run (same family as the Sonnet worker). Per
 # Policy follow-up (2026-12-08, commit 82b25dd)
 
 Restored: all 148 executable files, the 26 dangling-path skills (dead references removed, not the skills), the 12 vendored-doc skills with no machine-checkable marker. Added: dangling-path tests, RETAINED.md rule, `scripts/check-pointers.py` for the 5 pointer skills. Deletions that remain: 832 Composio wrappers, the identical bundle, nuxt, resend, elysiajs, artifacts-builder, pi-planning-with-files (code files of the last four kept). Evidence per group: `deletion-evidence.md`; response: `gemini-response.md`. The decision table above is unchanged for the three ablated skills except that humanizer and frontend-design are kept (inconclusive).
+
+# Gemini v2 re-review (2026-12-08, commit 84f5cd2)
+
+Details in `gemini-response.md`, round 2. Decision changes: explainer-visuals/references restored (inconclusive, kept: the ablation never used them); the 5 framework skills (commit 4 pointers) restored in full as owner-decision removal candidates; artifacts-builder tarball restored. Whole tree: 52,262,047 bytes at the tag, 46,360,774 at HEAD (bytes.sh on the mini). Remaining deletions: 834 skill directories (`still-deleted.txt`), evidence in `deletion-evidence.md`.
