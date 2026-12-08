@@ -38,6 +38,9 @@ def shingles(t):
 bodies = {}
 for name in sorted(os.listdir(ROOT)):
     d = os.path.join(ROOT, name)
+    if os.path.islink(d):
+        errors.append(f'{name}: symlink in skills/ ({os.readlink(d)}); vendor the files instead')
+        continue
     if not os.path.isdir(d):
         continue
     skm = os.path.join(d, 'SKILL.md')
@@ -52,12 +55,31 @@ for name in sorted(os.listdir(ROOT)):
         for k in ('name', 'description'):
             if not fm.get(k):
                 errors.append(f'{name}: frontmatter missing {k}')
+        nm, desc = fm.get('name', ''), fm.get('description', '')
+        if nm and not re.fullmatch(r'[a-z0-9-]{1,64}', nm):
+            errors.append(f'{name}: name must be lowercase letters, digits, hyphens, max 64 chars')
+        if re.search(r'anthropic|claude', nm):
+            errors.append(f'{name}: name contains a reserved word (anthropic, claude)')
+        if len(desc) > 1024:
+            errors.append(f'{name}: description over 1024 chars ({len(desc)})')
+        if re.search(r'</?[a-zA-Z][^>]*>', nm + desc):
+            errors.append(f'{name}: XML tag in name or description')
+        if fm.get('name') and fm['name'] != name:
+            errors.append(f'{name}: frontmatter name {fm["name"]!r} != directory name')
     prose = FENCE_RX.sub('', txt)
     for p in sorted({a or b for a, b in PATH_RX.findall(prose)}):
         if any(c in p for c in '<>*{}$'):
             continue
-        if not os.path.exists(os.path.join(d, p)):
+        full = os.path.join(d, p)
+        if not os.path.exists(full):
             errors.append(f'{name}: referenced path missing: {p}')
+        elif p.endswith('.sh') and not os.access(full, os.X_OK):
+            errors.append(f'{name}: referenced script not executable: {p}')
+    # CLAUDE.md rule: data/ holds auth state and is never committed
+    for dp, _, fns in os.walk(os.path.join(d, 'data')):
+        for fn in fns:
+            if re.search(r'auth|token|cookie|session|secret|\.env', fn, re.I):
+                errors.append(f'{name}: credential-looking file under data/: {os.path.join(dp, fn)}')
     body = re.sub(r'^---.*?\n---', '', txt, count=1, flags=re.S)
     if len(body) > 400:
         bodies[name] = shingles(body)

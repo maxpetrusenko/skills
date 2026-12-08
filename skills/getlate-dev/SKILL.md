@@ -1,5 +1,5 @@
 ---
-name: late-api
+name: getlate-dev
 description: Official Late API reference for scheduling posts across 13 social media platforms. Covers authentication, endpoints, webhooks, and platform-specific features. Use when building with the Late Social Media Scheduling API.
 ---
 
