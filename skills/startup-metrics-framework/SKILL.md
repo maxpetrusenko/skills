@@ -535,10 +535,8 @@ Burn: $180K/mo | Runway: 18 months
 - Context (target, benchmark)
 
 
-### Reference Files
 
 
-### Example Files
 
 
 ## Quick Start

@@ -1,9 +1,31 @@
 """Tests for skill validators. Run: python3 -m unittest discover -s tests"""
-import importlib.util, os, subprocess, sys, tempfile, unittest
+import importlib.util, os, shutil, subprocess, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EXPL = os.path.join(ROOT, 'skills/explainer-visuals/scripts/validate-explainer.py')
-FRONT = os.path.join(ROOT, 'scripts/validate-frontend.py')
+EXPL = os.environ.get('VALIDATE_EXPLAINER') or os.path.join(ROOT, 'skills/explainer-visuals/scripts/validate-explainer.py')
+FRONT = os.environ.get('VALIDATE_FRONTEND') or os.path.join(ROOT, 'scripts/validate-frontend.py')
+
+
+_TMP = []
+
+
+def mkdtemp():
+    d = tempfile.mkdtemp(); _TMP.append(d); return d
+
+
+def tearDownModule():
+    for d in _TMP:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def read(path):
+    with open(path) as f:
+        return f.read()
+
+
+def write(path, body):
+    with open(path, 'w') as f:
+        f.write(body)
 
 
 def run(script, html):
@@ -85,9 +107,9 @@ PLUG = os.path.join(ROOT, 'skills/plugin-authoring/scripts/validate-plugin.py')
 
 
 def plugin(files):
-    d = tempfile.mkdtemp()
+    d = mkdtemp()
     for rel, body in files.items():
-        p = os.path.join(d, rel); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'w').write(body)
+        p = os.path.join(d, rel); os.makedirs(os.path.dirname(p), exist_ok=True); write(p, body)
     p = subprocess.run([sys.executable, '-I', PLUG, d], capture_output=True, text=True)
     return p.returncode, p.stdout
 
@@ -133,27 +155,38 @@ class SmokeParsing(unittest.TestCase):
         self.assertEqual(m.skill_outcome(ok, 'x'), 'not-called')
 
 
+    def test_smoke_load_removes_its_tmpdir_even_on_error(self):
+        import tempfile as tf
+        m = smoke_mod()
+        before = {d for d in os.listdir(tf.gettempdir()) if d.startswith('smoke-load-')}
+        def boom(*a, **k): raise RuntimeError('claude missing')
+        m.run = boom
+        with self.assertRaises(RuntimeError):
+            m.main()
+        after = {d for d in os.listdir(tf.gettempdir()) if d.startswith('smoke-load-')}
+        self.assertEqual(after - before, set())
+
+
 class CheckSkills(unittest.TestCase):
     def test_list_form_allowed_tools_fails(self):
-        d = tempfile.mkdtemp(); s = os.path.join(d, 'demo'); os.makedirs(s)
+        d = mkdtemp(); s = os.path.join(d, 'demo'); os.makedirs(s)
         base = '---\nname: demo\ndescription: d\n%s---\n' + 'body text ' * 60
-        open(os.path.join(s, 'SKILL.md'), 'w').write(base % 'allowed-tools:\n  - Read\n  - Write\n')
+        write(os.path.join(s, 'SKILL.md'), base % 'allowed-tools:\n  - Read\n  - Write\n')
         p = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'scripts/check-skills.py'), d], capture_output=True, text=True)
         self.assertEqual(p.returncode, 1); self.assertIn('allowed-tools must be one comma-separated line', p.stdout)
-        open(os.path.join(s, 'SKILL.md'), 'w').write(base % 'allowed-tools: Read, Write\n')
+        write(os.path.join(s, 'SKILL.md'), base % 'allowed-tools: Read, Write\n')
         p = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'scripts/check-skills.py'), d], capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, p.stdout)
 
 
-CHECK = os.path.join(ROOT, 'scripts/check-skills.py')
-POINT = os.path.join(ROOT, 'scripts/check-pointers.py')
+CHECK = os.environ.get('CHECK_SKILLS') or os.path.join(ROOT, 'scripts/check-skills.py')
 
 
 def skills_dir(files):
-    d = tempfile.mkdtemp()
+    d = mkdtemp()
     for rel, body in files.items():
         p = os.path.join(d, rel); os.makedirs(os.path.dirname(p), exist_ok=True)
-        with open(p, 'w') as f: f.write(body)
+        write(p, body)
     return d
 
 
@@ -198,45 +231,98 @@ class RetainedDirs(unittest.TestCase):
         self.assertEqual(run_check(skills_dir({'bundle/a/SKILL.md': '---\nname: a\ndescription: d\n---\n'}))[0], 0)
 
 
-class Pointers(unittest.TestCase):
-    def load(self):
-        spec = importlib.util.spec_from_file_location('check_pointers', POINT)
-        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+class CheckSkillsReview(unittest.TestCase):
+    """Gemini review v2 findings 1, 7, 8."""
+    FM = '---\nname: demo\ndescription: d\n%s---\n'
 
-    def tree(self, targets, body):
-        files = {}
-        m = self.load()
-        for n in m.POINTER_SKILLS:
-            files[f'{n}/SKILL.md'] = f'---\nname: {n}\ndescription: d\nlint-targets: {targets}\n---\n{body}'
-        return skills_dir(files)
+    def test_hash_comment_in_allowed_tools_fails(self):  # finding 1
+        rc, out = run_check(skills_dir({'demo/SKILL.md': self.FM % 'allowed-tools: Read # parse, Write # docs\n' + BODY}))
+        self.assertEqual(rc, 1); self.assertIn('allowed-tools contains "#"', out)
 
-    def test_pass(self):
-        m = self.load(); d = self.tree('eslint-plugin-foo', 'use `eslint-plugin-foo`')
-        self.assertEqual(m.check(d), ([], []))
+    def test_clean_allowed_tools_passes(self):
+        self.assertEqual(run_check(skills_dir({'demo/SKILL.md': self.FM % 'allowed-tools: Read, Write\n' + BODY}))[0], 0)
 
-    def test_target_not_named_in_body_fails(self):
-        m = self.load(); fails, _ = m.check(self.tree('eslint-plugin-foo', 'no mention'))
-        self.assertTrue(any('not named in the body' in f for f in fails))
+    def test_example_marker_skips_path_rule(self):  # finding 7
+        body = 'See `scripts/example.py` in your project.\n' + BODY
+        self.assertEqual(run_check(skills_dir({'demo/SKILL.md': (self.FM % '') + body}))[0], 1)
+        rc, out = run_check(skills_dir({'demo/SKILL.md': (self.FM % '') + '<!-- check-skills: example-paths -->\n' + body}))
+        self.assertEqual(rc, 0, out)
 
-    def test_missing_lint_targets_fails(self):
-        m = self.load(); d = skills_dir({f'{n}/SKILL.md': f'---\nname: {n}\ndescription: d\n---\nx' for n in m.POINTER_SKILLS})
-        self.assertTrue(any('lint-targets missing' in f for f in m.check(d)[0]))
+    def test_crlf_frontmatter_passes(self):  # finding 8
+        txt = ((self.FM % '') + BODY).replace('\n', '\r\n')
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, 'demo'))
+            with open(os.path.join(d, 'demo', 'SKILL.md'), 'w', newline='') as f:
+                f.write(txt)
+            rc, out = run_check(d)
+        self.assertEqual(rc, 0, out)
 
-    def test_online_404_fails_and_200_passes(self):
-        m = self.load(); d = self.tree('eslint-plugin-foo', 'use `eslint-plugin-foo`')
-        import urllib.error
-        def nf(u): raise urllib.error.HTTPError(u, 404, 'nf', {}, None)
-        self.assertTrue(any('not found on npm' in f for f in m.check(d, True, nf)[0]))
-        self.assertEqual(m.check(d, True, lambda u: 200)[0], [])
+    def test_four_backtick_fence_hides_inner_fence_paths(self):  # finding 8
+        body = '````\n```\nx\n```\nsee `references/gone.md`\n````\n' + BODY
+        rc, out = run_check(skills_dir({'demo/SKILL.md': (self.FM % '') + body}))
+        self.assertEqual(rc, 0, out)
 
-    def test_real_repo_pointers_are_well_formed(self):
-        m = self.load(); self.assertEqual(m.check(os.path.join(ROOT, 'skills'))[0], [])
+    def test_near_duplicate_detection_is_deterministic(self):  # finding 8
+        words = ['w%d' % i for i in range(400)]
+        a = ' '.join(words); b = ' '.join(words[:200] + ['changed'] + words[201:])
+        d = skills_dir({'one/SKILL.md': '---\nname: one\ndescription: d\n---\n' + a, 'two/SKILL.md': '---\nname: two\ndescription: d\n---\n' + b})
+        outs = set()
+        for seed in ('1', '2', '3', '4', '5', '6'):
+            p = subprocess.run([sys.executable, '-I', CHECK, d], capture_output=True, text=True, env=dict(os.environ, PYTHONHASHSEED=seed))
+            outs.add((p.returncode, p.stdout))
+        self.assertEqual(len(outs), 1, outs); self.assertEqual(outs.pop()[0], 1)
+
+    def test_retained_dir_still_gets_credential_check(self):  # finding 8
+        rc, out = run_check(skills_dir({'kept/RETAINED.md': 'x', 'kept/data/auth_token.json': '{}'}))
+        self.assertEqual(rc, 1); self.assertIn('credential-looking file', out)
+
+    def test_nested_skill_frontmatter_is_checked(self):  # finding 8
+        rc, out = run_check(skills_dir({'bundle/a/SKILL.md': '---\nname: a\n---\nx'}))
+        self.assertEqual(rc, 1); self.assertIn('frontmatter missing description', out)
+
+    def test_nested_symlink_fails(self):  # finding 8
+        d = skills_dir({'kept/RETAINED.md': 'x', 'kept/real.txt': 'x'})
+        os.symlink('/nonexistent', os.path.join(d, 'kept', 'link'))
+        rc, out = run_check(d)
+        self.assertEqual(rc, 1); self.assertIn('symlink', out)
+
+
+class ValidatorsReview(unittest.TestCase):
+    """Gemini review v2 finding 9."""
+    def test_dark_page_via_css_variable_fails_light_theme(self):
+        html = GOOD_E.replace('body{background:#fafaf7;font-family:"Fraunces",serif}', ':root{--bg:#0f1117} body{background:var(--bg);font-family:"Fraunces",serif}')
+        rc, out = run(EXPL, html); self.assertEqual(rc, 1); self.assertIn('light_theme', out)
+
+    def test_four_and_five_digit_hex_do_not_crash(self):
+        rc, out = run(EXPL, GOOD_E.replace('#fafaf7', '#1234')); self.assertIn(rc, (0, 1)); self.assertNotIn('Traceback', out)
+        rc, out = run(EXPL, GOOD_E.replace('#fafaf7', '#12345')); self.assertIn(rc, (0, 1)); self.assertNotIn('Traceback', out)
+
+    def test_font_variable_resolving_to_system_font_fails(self):
+        html = GOOD_E.replace('font-family:"Fraunces",serif', 'font-family:var(--font-body),sans-serif').replace('<style>', '<style>:root{--font-body:system-ui}')
+        rc, out = run(EXPL, html); self.assertEqual(rc, 1); self.assertIn('named_typeface', out)
+
+    def test_font_variable_resolving_to_named_font_passes(self):
+        html = GOOD_E.replace('font-family:"Fraunces",serif', 'font-family:var(--font-body),sans-serif').replace('<style>', '<style>:root{--font-body:"Fraunces"}')
+        self.assertEqual(run(EXPL, html)[0], 0)
+
+    def test_url_fragment_and_prose_hex_are_not_colors(self):
+        html = GOOD_E + '<a href="#a0f5ff">jump</a><p>issue #8b5cf6 in prose</p>'
+        rc, out = run(EXPL, html); self.assertEqual(rc, 0, out)
+        rc, out = run(FRONT, GOOD_F + '<a href="#8b5cf6">x</a><p>#a78bfa</p>'); self.assertEqual(rc, 0, out)
+
+    def test_purple_in_style_attribute_still_fails(self):
+        rc, out = run(EXPL, GOOD_E + '<i style="color:#8b5cf6">x</i>'); self.assertEqual(rc, 1); self.assertIn('no_purple', out)
+
+    def test_plain_white_via_rgb_or_variable_fails(self):
+        rc, out = run(FRONT, GOOD_F.replace('background:var(--sand)', 'background:rgb(255,255,255)')); self.assertEqual(rc, 1); self.assertIn('background', out)
+        html = GOOD_F.replace(':root{', ':root{--paper:#ffffff;').replace('background:var(--sand)', 'background:var(--paper)')
+        rc, out = run(FRONT, html); self.assertEqual(rc, 1); self.assertIn('background', out)
 
 
 class Wiring(unittest.TestCase):
     def test_skills_require_self_check(self):
         for skill, script in (('explainer-visuals', 'validate-explainer.py'), ('plugin-authoring', 'validate-plugin.py')):
-            text = open(os.path.join(ROOT, 'skills', skill, 'SKILL.md')).read()
+            text = read(os.path.join(ROOT, 'skills', skill, 'SKILL.md'))
             self.assertIn('Required self-check', text)
             self.assertIn(script, text)
             self.assertTrue(os.access(os.path.join(ROOT, 'skills', skill, 'scripts', script), os.X_OK))

@@ -27,10 +27,66 @@ class Page(HTMLParser):
             self.text.append(data.strip())
 
 
-def rgb(css):
-    h = css.lstrip('#')
-    h = ''.join(c * 2 for c in h) if len(h) == 3 else h
-    return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+# --- CSS helpers (self-contained copy; keep identical in both validators) ---
+STYLE_RX = re.compile(r'<style[^>]*>(.*?)</style>', re.S | re.I)
+ATTR_RX = re.compile(r'\bstyle\s*=\s*("([^"]*)"|\'([^\']*)\')', re.I)
+HEX_RX = re.compile(r'(?<![\w&#])#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b')
+
+
+def css_of(raw):
+    """Only CSS: <style> blocks and style="" attributes. Prose, hrefs and ids are not colors."""
+    parts = STYLE_RX.findall(raw) + [a or b for _, a, b in ATTR_RX.findall(raw)]
+    return '\n'.join(parts)
+
+
+def custom_props(css):
+    props = {}
+    for k, v in re.findall(r'(--[\w-]+)\s*:\s*([^;}]+)', css):
+        props[k] = v.strip()
+    return props
+
+
+def resolve(value, props, depth=0):
+    """Replace var(--x[, fallback]) with its value."""
+    def sub(m):
+        name, fb = m.group(1), (m.group(2) or '').strip()
+        v = props.get(name, fb)
+        return resolve(v, props, depth + 1) if depth < 6 else v
+    return re.sub(r'var\(\s*(--[\w-]+)\s*(?:,\s*([^)]*))?\)', sub, value)
+
+
+def parse_color(token):
+    """Returns (r, g, b) in 0..1 or None."""
+    token = token.strip().lower()
+    m = re.fullmatch(r'#([0-9a-f]{6}|[0-9a-f]{3})', token)
+    if m:
+        h = m.group(1)
+        h = ''.join(c * 2 for c in h) if len(h) == 3 else h
+        return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    m = re.match(r'rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)', token)
+    if m:
+        return tuple(min(int(x), 255) / 255 for x in m.groups())
+    return {'white': (1, 1, 1), 'black': (0, 0, 0)}.get(token)
+
+
+def page_background(css, props):
+    """First colour of the last background/background-color declaration on body, html or :root, or None."""
+    found = None
+    for sel, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css):
+        if not re.search(r'(^|[\s,])(body|html|:root)\s*($|,)', sel.strip() + ' '):
+            continue
+        for val in re.findall(r'background(?:-color)?\s*:\s*([^;}]+)', body):
+            val = resolve(val, props)
+            m = re.search(r'#[0-9a-fA-F]{3,6}\b|rgba?\([^)]*\)|\b(?:white|black)\b', val)
+            if m:
+                c = parse_color(m.group(0))
+                if c:
+                    found = c
+    return found
+
+
+def luminance(c):
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 
 
 def check(raw):
@@ -43,26 +99,24 @@ def check(raw):
         fails.append('headline: need an h1/h2 under nine words')
     if not any(re.match(r'^[A-Za-z0-9][A-Za-z0-9 &-]* / [A-Za-z0-9 &-]+$', t) for t in page.text):
         fails.append('eyebrow: need a line shaped like "PROJECT / KIND"')
-    # light theme: body/html/:root background must be light (default white passes)
-    bg = re.search(r'(?:body|html|:root)[^{}]*\{[^}]*background(?:-color)?\s*:\s*(#[0-9a-fA-F]{3,6}|white|black)', raw, re.S | re.I)
-    if bg:
-        c = bg.group(1).lower()
-        if c == 'black':
-            dark = True
-        elif c == 'white':
-            dark = False
-        else:
-            r, g, b = rgb(c)
-            dark = (0.2126 * r + 0.7152 * g + 0.0722 * b) <= 0.8
-        if dark:
-            fails.append('light_theme: page background is dark; use a light theme')
-    fams = [f.strip().strip('"\'').lower() for fs in re.findall(r'font-family\s*:\s*([^;}]+)', raw, re.I) for f in fs.split(',') if f.strip()]
+    css = css_of(raw)
+    props = custom_props(css)
+    bg = page_background(css, props)
+    if bg is not None and luminance(bg) <= 0.8:
+        fails.append('light_theme: page background is dark; use a light theme')
+    fams = []
+    for decl in re.findall(r'font-family\s*:\s*([^;}]+)', css, re.I):
+        for f in resolve(decl, props).split(','):
+            f = f.strip().strip('"\'').lower()
+            if f and not f.startswith('var('):
+                fams.append(f)
     if not any(f not in GENERIC for f in fams):
         fails.append('named_typeface: declare a real typeface (not only system or generic stacks)')
-    for h in re.findall(r'#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b', raw):
-        hue, light, sat = colorsys.rgb_to_hls(*rgb(h))
+    for h in HEX_RX.findall(css):
+        c = parse_color(h)
+        hue, light, sat = colorsys.rgb_to_hls(*c)
         if 0.70 <= hue <= 0.83 and sat > 0.25 and 0.15 < light < 0.9:
-            fails.append(f'no_purple: #{h} is purple'); break
+            fails.append(f'no_purple: {h} is purple'); break
     if EMOJI.search(raw):
         fails.append('no_emoji: remove emoji')
     if re.search('[\u2013\u2014]', ' '.join(page.text)):

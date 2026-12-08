@@ -398,7 +398,6 @@ Observations:
 Time: [Duration]
 ```
 
-## Reference Materials
 
 
 ## Scripts

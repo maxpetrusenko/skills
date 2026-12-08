@@ -69,7 +69,6 @@ codeql database create mydb --language=python
 
 
 
-## Templates & Assets
 
 
 ## Integration Patterns

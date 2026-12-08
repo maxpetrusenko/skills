@@ -58,24 +58,27 @@ def main():
     all_names = sorted(d for d in os.listdir(os.path.join(ROOT, 'skills')) if os.path.isfile(os.path.join(ROOT, 'skills', d, 'SKILL.md')))
     names = [n for n in all_names if not hidden(n)]
     tmp = tempfile.mkdtemp(prefix='smoke-load-')
-    dst = os.path.join(tmp, '.claude', 'skills')
-    os.makedirs(dst)
-    for n in all_names:
-        shutil.copytree(os.path.join(ROOT, 'skills', n), os.path.join(dst, n))
-    fails = []
-    got = init_skills(run(['--max-turns', '1'], tmp, 'Reply with the word ok.'))
-    if got is None:
-        fails.append('no init event')
-    else:
-        missing = [n for n in names if n not in got]
-        fails += [f'not listed in init: {n}' for n in missing]
-        print(f'{len(names) - len(missing)}/{len(names)} skills listed ({len(all_names) - len(names)} user-invocable:false skills excluded)')
-    for n in invoke:
-        out = run(['--max-turns', '3', '--permission-mode', 'acceptEdits', '--allowedTools', 'Skill', 'Read'], tmp, f'Use the {n} skill on this text: "It is a testament to the vibrant tapestry of the city." Keep the reply short.')
-        r = skill_outcome(out, n)
-        print(f'{n}: {r}')
-        if r != 'loaded':
-            fails.append(f'{n}: Skill tool outcome {r}')
+    try:
+        dst = os.path.join(tmp, '.claude', 'skills')
+        os.makedirs(dst)
+        for n in all_names:
+            shutil.copytree(os.path.join(ROOT, 'skills', n), os.path.join(dst, n))
+        fails = []
+        got = init_skills(run(['--max-turns', '1'], tmp, 'Reply with the word ok.'))
+        if got is None:
+            fails.append('no init event')
+        else:
+            missing = [n for n in names if n not in got]
+            fails += [f'not listed in init: {n}' for n in missing]
+            print(f'{len(names) - len(missing)}/{len(names)} skills listed ({len(all_names) - len(names)} user-invocable:false skills excluded)')
+        for n in invoke:
+            out = run(['--max-turns', '3', '--permission-mode', 'acceptEdits', '--allowedTools', 'Skill', 'Read'], tmp, f'Use the {n} skill on this text: "It is a testament to the vibrant tapestry of the city." Keep the reply short.')
+            r = skill_outcome(out, n)
+            print(f'{n}: {r}')
+            if r != 'loaded':
+                fails.append(f'{n}: Skill tool outcome {r}')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
     for f in fails:
         print('FAIL', f)
     sys.exit(1 if fails else 0)

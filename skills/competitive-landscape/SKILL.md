@@ -500,10 +500,8 @@ If "no" to any, it's not a sustainable advantage.
 - Market trends analysis
 
 
-### Reference Files
 
 
-### Example Files
 
 
 ## Quick Start
