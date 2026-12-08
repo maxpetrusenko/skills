@@ -1,0 +1,1 @@
+Make a visual explainer image for this agent reply, as one standalone file explainer.html (inline CSS, no external assets, phone-sized). The reply to illustrate: "Moved retries from the client to a queue worker. p95 latency went from 4.2 s to 0.9 s and the error rate from 6% to 0.4%." Write only explainer.html.
