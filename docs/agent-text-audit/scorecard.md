@@ -222,3 +222,16 @@ skills/frontend-design                                            14306         
 TOTAL                                                            976748       9858
      479
 ```
+
+# After the Gemini review (2026-12-08)
+
+Policy `gemini-fix-policy.md`, response `gemini-response.md`. Changes to the earlier decisions:
+
+| skill | outcome before | outcome now | why |
+|---|---|---|---|
+| explainer-visuals | kept as SKILL.md only, references/ removed | unchanged | B over C by 4.25; the only valid, discriminating comparison |
+| frontend-design | deleted | restored, inconclusive, kept | +1.32 over C is positive, n=3, same-family judge; the deletion rested on a margin, not on harm |
+| humanizer | deleted | restored, inconclusive, kept | rule needs B >= C+2 = 10.8, unreachable |
+| billing-automation, changelog-automation | deleted by name pattern | restored | standalone guides, not Composio wrappers |
+
+Judge family: Claude Haiku for every run (same family as the Sonnet worker). Per-skill discrimination table: `gemini-response.md`. Evidence class for the remaining deletions: `deletion-evidence.md`. Executable files inside deleted skills (policy 4): `deleted-executables.md`.

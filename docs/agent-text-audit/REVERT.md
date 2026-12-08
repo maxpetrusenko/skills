@@ -15,6 +15,7 @@ Base: `45f86ef` (origin/main), tag `pre-agent-text-audit-2026-12-07` (pushed). B
 | 9 | ea7ec33 | eval2 outcome: delete frontend-design, trim explainer-visuals references | `git revert ea7ec33` |
 | 10 | 44f9df9, 44e769e | humanizer load-bug note; frontmatter lint, 11 allowed-tools fixes, smoke-load script | `git revert 44e769e 44f9df9` |
 | 11 | f688b59 | delete humanizer (eval3) | `git revert f688b59` |
+| 12 | 6799097, ba3fbdc | Gemini follow-up: revert of the humanizer deletion, restore frontend-design, billing-automation, changelog-automation | `git revert ba3fbdc 6799097` |
 | 7 | ad072cc | scorecard, rules-to-checks, eval files, REVERT.md | `git revert ad072cc` |
 
 Commit 5 (d2d76b8) was reverted by dbbf004, so the humanizer, explainer-visuals and frontend-design deletion is now only the part in ea7ec33 (frontend-design deleted, explainer-visuals references removed).
