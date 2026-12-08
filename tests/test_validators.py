@@ -1,0 +1,121 @@
+"""Tests for skill validators. Run: python3 -m unittest discover -s tests"""
+import importlib.util, os, subprocess, sys, tempfile, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EXPL = os.path.join(ROOT, 'skills/explainer-visuals/scripts/validate-explainer.py')
+FRONT = os.path.join(ROOT, 'skills/frontend-design/scripts/validate-frontend.py')
+
+
+def run(script, html):
+    with tempfile.NamedTemporaryFile('w', suffix='.html', delete=False) as f:
+        f.write(html)
+    try:
+        p = subprocess.run([sys.executable, '-I', script, f.name], capture_output=True, text=True)
+    finally:
+        os.unlink(f.name)
+    return p.returncode, p.stdout
+
+
+GOOD_E = '''<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{background:#fafaf7;font-family:"Fraunces",serif}</style>
+<p>QUEUE / LATENCY</p><h1>Retries now run in a queue</h1><p>4.2 s to 0.9 s</p>'''
+GOOD_F = '''<!doctype html><meta name="viewport" content="width=device-width">
+<style>:root{--ink:#2b1d14;--clay:#c2623a;--sand:#efe3d0}
+body{background:var(--sand);font-family:"Cormorant Garamond",serif;color:var(--ink)}
+h2{font-family:"Work Sans",sans-serif}
+.card{animation:rise .6s ease both;animation-delay:.2s}@keyframes rise{from{opacity:0}to{opacity:1}}</style>'''
+
+
+class Explainer(unittest.TestCase):
+    def test_pass(self):
+        self.assertEqual(run(EXPL, GOOD_E)[0], 0)
+
+    def test_dark_theme_fails(self):
+        rc, out = run(EXPL, GOOD_E.replace('#fafaf7', '#0f1117'))
+        self.assertEqual(rc, 1); self.assertIn('light_theme', out)
+
+    def test_system_font_fails(self):
+        rc, out = run(EXPL, GOOD_E.replace('"Fraunces",serif', 'system-ui,sans-serif'))
+        self.assertEqual(rc, 1); self.assertIn('named_typeface', out)
+
+    def test_purple_and_emoji_fail(self):
+        rc, out = run(EXPL, GOOD_E + '<i style="color:#8b5cf6">\U0001F680</i>')
+        self.assertEqual(rc, 1); self.assertIn('no_purple', out); self.assertIn('no_emoji', out)
+
+    def test_em_dash_in_copy_fails(self):
+        rc, out = run(EXPL, GOOD_E + '<p>fast \u2014 faster</p>')
+        self.assertEqual(rc, 1); self.assertIn('no_dashes', out)
+
+    def test_mixed_case_eyebrow_passes(self):
+        self.assertEqual(run(EXPL, GOOD_E.replace('QUEUE / LATENCY', 'Queue / Latency'))[0], 0)
+
+
+class Frontend(unittest.TestCase):
+    def test_pass(self):
+        self.assertEqual(run(FRONT, GOOD_F)[0], 0)
+
+    def test_single_family_fails(self):
+        rc, out = run(FRONT, GOOD_F.replace('"Work Sans",sans-serif', '"Cormorant Garamond",serif'))
+        self.assertEqual(rc, 1); self.assertIn('two_distinct_families', out)
+
+    def test_no_stagger_fails(self):
+        rc, out = run(FRONT, GOOD_F.replace('animation:rise .6s ease both;animation-delay:.2s', 'animation:rise 1s').replace('.6s', '1s'))
+        self.assertEqual(rc, 1); self.assertIn('staggered_delay', out)
+
+    def test_shorthand_delay_passes(self):
+        self.assertEqual(run(FRONT, GOOD_F.replace('animation:rise .6s ease both;animation-delay:.2s', 'animation:rise .6s ease .2s both'))[0], 0)
+
+    def test_cliche_font_fails(self):
+        rc, out = run(FRONT, GOOD_F.replace('"Cormorant Garamond",serif;color', 'Inter,sans-serif;color'))
+        self.assertEqual(rc, 1); self.assertIn('no_cliche_fonts', out)
+
+
+class FrontendUi(unittest.TestCase):
+    def test_emoji_fails(self):
+        rc, out = run(FRONT, GOOD_F + '<p>\U0001F3A8</p>')
+        self.assertEqual(rc, 1); self.assertIn('no_emoji', out)
+
+    def test_button_needs_pointer_and_hover(self):
+        rc, out = run(FRONT, GOOD_F + '<button>Join</button>')
+        self.assertEqual(rc, 1); self.assertIn('cursor_pointer', out); self.assertIn('hover_feedback', out)
+        self.assertEqual(run(FRONT, GOOD_F + '<style>button{cursor:pointer}button:hover{opacity:.8}</style><button>Join</button>')[0], 0)
+
+
+PLUG = os.path.join(ROOT, 'skills/plugin-authoring/scripts/validate-plugin.py')
+
+
+def plugin(files):
+    d = tempfile.mkdtemp()
+    for rel, body in files.items():
+        p = os.path.join(d, rel); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'w').write(body)
+    p = subprocess.run([sys.executable, '-I', PLUG, d], capture_output=True, text=True)
+    return p.returncode, p.stdout
+
+
+class Plugin(unittest.TestCase):
+    def test_pass(self):
+        self.assertEqual(plugin({'.claude-plugin/plugin.json': '{"name":"demo"}', 'commands/a.md': 'x'})[0], 0)
+
+    def test_missing_manifest_fails(self):
+        rc, out = plugin({'commands/a.md': 'x'}); self.assertEqual(rc, 1); self.assertIn('plugin.json', out)
+
+    def test_components_inside_manifest_dir_fail(self):
+        rc, out = plugin({'.claude-plugin/plugin.json': '{"name":"demo"}', '.claude-plugin/commands/a.md': 'x'})
+        self.assertEqual(rc, 1); self.assertIn('inside .claude-plugin', out)
+
+    def test_standard_path_field_fails(self):
+        rc, out = plugin({'.claude-plugin/plugin.json': '{"name":"demo","commands":"./commands"}', 'commands/a.md': 'x'})
+        self.assertEqual(rc, 1); self.assertIn('standard path', out)
+
+
+class Wiring(unittest.TestCase):
+    def test_skills_require_self_check(self):
+        for skill, script in (('explainer-visuals', 'validate-explainer.py'), ('frontend-design', 'validate-frontend.py'), ('plugin-authoring', 'validate-plugin.py')):
+            text = open(os.path.join(ROOT, 'skills', skill, 'SKILL.md')).read()
+            self.assertIn('Required self-check', text)
+            self.assertIn(script, text)
+            self.assertTrue(os.access(os.path.join(ROOT, 'skills', skill, 'scripts', script), os.X_OK))
+
+
+if __name__ == '__main__':
+    unittest.main()

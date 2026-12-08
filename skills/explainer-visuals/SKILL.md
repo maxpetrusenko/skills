@@ -86,3 +86,7 @@ Heavy work (renders, Playwright, scoring) runs on maxiclaw (`ssh mini`, `~/Proje
 ## 6. Types the code accepts
 
 `log_compare`, `state_key`, `range_chart` (with `player: true` for wait-until-available), `architecture` (layered only, real names, an icon on every node, one flow direction), `ui_before_after`. Code-level sequence diagrams and boxes joined by lines are rejected.
+
+## 7. Required self-check
+
+Before you finish, run `python3 scripts/validate-explainer.py <file.html>` from this skill's directory and fix every FAIL line. It checks the light theme, a named typeface, no purple, no emoji, a headline under nine words, a `PROJECT / KIND` eyebrow and the viewport tag. Do not report the image done until it exits 0.

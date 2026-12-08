@@ -1,0 +1,43 @@
+## Unit tests (each validator has passing and failing fixtures; fails on deliberate violation, passes on good input)
+test_dark_theme_fails (test_validators.Explainer.test_dark_theme_fails) ... ok
+test_em_dash_in_copy_fails (test_validators.Explainer.test_em_dash_in_copy_fails) ... ok
+test_mixed_case_eyebrow_passes (test_validators.Explainer.test_mixed_case_eyebrow_passes) ... ok
+test_pass (test_validators.Explainer.test_pass) ... ok
+test_purple_and_emoji_fail (test_validators.Explainer.test_purple_and_emoji_fail) ... ok
+test_system_font_fails (test_validators.Explainer.test_system_font_fails) ... ok
+test_cliche_font_fails (test_validators.Frontend.test_cliche_font_fails) ... ok
+test_no_stagger_fails (test_validators.Frontend.test_no_stagger_fails) ... ok
+test_pass (test_validators.Frontend.test_pass) ... ok
+test_shorthand_delay_passes (test_validators.Frontend.test_shorthand_delay_passes) ... ok
+test_single_family_fails (test_validators.Frontend.test_single_family_fails) ... ok
+test_button_needs_pointer_and_hover (test_validators.FrontendUi.test_button_needs_pointer_and_hover) ... ok
+test_emoji_fails (test_validators.FrontendUi.test_emoji_fails) ... ok
+ok
+ok
+ok
+ok
+ok
+Ran 18 tests in 1.137s
+OK
+
+## Validators on real eval outputs (27-run ablation workdirs)
+-- explainer good_e
+FAIL viewport: add <meta name="viewport" content="width=device-width, initial-scale=1">
+1 problem(s)
+rc=1
+-- explainer bad_e
+FAIL headline: need an h1/h2 under nine words
+FAIL eyebrow: need a line shaped like "PROJECT / KIND"
+FAIL light_theme: page background is dark; use a light theme
+FAIL named_typeface: declare a real typeface (not only system or generic stacks)
+FAIL no_dashes: no en or em dashes in on-screen copy
+5 problem(s)
+rc=1
+-- frontend f1
+FAIL two_distinct_families: pair a display font with a body font (two non-generic families)
+FAIL no_emoji: use SVG icons, not emoji
+2 problem(s)
+rc=1
+-- frontend f2
+0 problem(s)
+rc=0

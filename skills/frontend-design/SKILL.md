@@ -40,3 +40,7 @@ Interpret creatively and make unexpected choices that feel genuinely designed fo
 **IMPORTANT**: Match implementation complexity to the aesthetic vision. Maximalist designs need elaborate code with extensive animations and effects. Minimalist or refined designs need restraint, precision, and careful attention to spacing, typography, and subtle details. Elegance comes from executing the vision well.
 
 Remember: Claude is capable of extraordinary creative work. Don't hold back, show what can truly be created when thinking outside the box and committing fully to a distinctive vision.
+
+## Required self-check
+
+Before you finish, run `python3 scripts/validate-frontend.py <file.html>` from this skill's directory and fix every FAIL line. It checks for two non-generic font families, staggered motion, three or more CSS variables, no purple, no plain white page and the viewport tag. Do not report the page done until it exits 0.
