@@ -11,6 +11,7 @@ PATH_RX = re.compile(r'\]\(' + LOCAL + r'\)|`' + LOCAL + r'`')
 FENCE_RX = re.compile(r'^(```|~~~).*?^\1', re.S | re.M)
 SIM_LIMIT = 0.95
 errors = []
+notes = []
 
 
 def frontmatter(txt):
@@ -52,6 +53,19 @@ for name in sorted(os.listdir(ROOT)):
     if fm is None:
         errors.append(f'{name}: no frontmatter')
     else:
+        raw_fm = re.match(r'---\s*\n(.*?)\n---', txt, re.S).group(1)
+        for ln in raw_fm.split('\n'):
+            if '\t' in ln[:len(ln) - len(ln.lstrip())]:
+                errors.append(f'{name}: tab indentation in frontmatter'); break
+        top = [ln for ln in raw_fm.split('\n') if ln.strip() and not ln.startswith((' ', '\t', '#', '-'))]
+        badln = [ln for ln in top if not re.match(r'^[A-Za-z_][\w-]*\s*:', ln)]
+        if badln:
+            errors.append(f'{name}: frontmatter line is not "key: value": {badln[0][:50]!r}')
+        at = re.search(r'^allowed-tools[ \t]*:[ \t]*(.*)$', raw_fm, re.M)
+        if at:
+            if not at.group(1).strip():
+                errors.append(f'{name}: allowed-tools must be one comma-separated line (Read, Grep), not a YAML list')
+            notes.append(name)
         for k in ('name', 'description'):
             if not fm.get(k):
                 errors.append(f'{name}: frontmatter missing {k}')
@@ -105,5 +119,7 @@ for ns in idx.values():
 
 for e in errors:
     print('FAIL', e)
+if notes:
+    print(f'NOTE {len(notes)} skill(s) declare allowed-tools; a headless run (claude -p) must allow the Skill tool or they fail to launch (see scripts/smoke-load.py)')
 print(f'{len(errors)} problem(s)')
 sys.exit(1 if errors else 0)

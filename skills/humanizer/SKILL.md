@@ -2,13 +2,7 @@
 name: humanizer
 version: 2.1.1
 description: "Use for Remove signs of AI-generated writing from text"
-allowed-tools:
-  - Read
-  - Write
-  - Edit
-  - Grep
-  - Glob
-  - AskUserQuestion
+allowed-tools: Read, Write, Edit, Grep, Glob, AskUserQuestion
 ---
 
 # Humanizer: Remove AI Writing Patterns

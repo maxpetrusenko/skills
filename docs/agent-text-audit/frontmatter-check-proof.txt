@@ -1,0 +1,14 @@
+## check-skills.py: current tree
+NOTE 41 skill(s) declare allowed-tools; a headless run (claude -p) must allow the Skill tool or they fail to launch (see scripts/smoke-load.py)
+0 problem(s)
+rc=0
+
+## before the fix: the same rule flagged these 11 skills (list-form allowed-tools)
+compound-docs design-md enhance-prompt finance-expert firecrawl humanizer humanizer-zh react-components remotion stitch-loop youtube-clipper
+
+## unit tests (list form fails, comma form passes; smoke-load parsers)
+test_list_form_allowed_tools_fails (test_validators.CheckSkills.test_list_form_allowed_tools_fails) ... /private/tmp/claude-501/-Users-maxpetrusenko/f87688c3-0aa4-455c-87b0-b7e1817184c5/scratchpad/skills/skills-audit/tests/test_validators.py:140: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/c0/v5b5yl493dg0tnjh6l0knrlr0000gn/T/tmpkn1m263h/demo/SKILL.md' mode='w' encoding='utf-8'>
+test_init_skills (test_validators.SmokeParsing.test_init_skills) ... ok
+test_skill_outcome (test_validators.SmokeParsing.test_skill_outcome) ... ok
+Ran 21 tests in 0.477s
+OK

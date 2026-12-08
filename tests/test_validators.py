@@ -108,6 +108,43 @@ class Plugin(unittest.TestCase):
         self.assertEqual(rc, 1); self.assertIn('standard path', out)
 
 
+SMOKE = os.path.join(ROOT, 'scripts/smoke-load.py')
+
+
+def smoke_mod():
+    spec = importlib.util.spec_from_file_location('smoke_load', SMOKE)
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    return m
+
+
+class SmokeParsing(unittest.TestCase):
+    def test_init_skills(self):
+        m = smoke_mod()
+        self.assertEqual(m.init_skills('{"type":"system","subtype":"init","skills":["a","b"]}'), ['a', 'b'])
+        self.assertIsNone(m.init_skills('{"type":"assistant"}'))
+
+    def test_skill_outcome(self):
+        m = smoke_mod()
+        use = '{"message":{"content":[{"type":"tool_use","id":"t1","name":"Skill","input":{"skill":"x"}}]}}'
+        ok = '{"message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"Launching skill: x","is_error":null}]}}'
+        bad = '{"message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"Execute skill: x","is_error":true}]}}'
+        self.assertEqual(m.skill_outcome(use + '\n' + ok, 'x'), 'loaded')
+        self.assertEqual(m.skill_outcome(use + '\n' + bad, 'x'), 'error')
+        self.assertEqual(m.skill_outcome(ok, 'x'), 'not-called')
+
+
+class CheckSkills(unittest.TestCase):
+    def test_list_form_allowed_tools_fails(self):
+        d = tempfile.mkdtemp(); s = os.path.join(d, 'demo'); os.makedirs(s)
+        base = '---\nname: demo\ndescription: d\n%s---\n' + 'body text ' * 60
+        open(os.path.join(s, 'SKILL.md'), 'w').write(base % 'allowed-tools:\n  - Read\n  - Write\n')
+        p = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'scripts/check-skills.py'), d], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 1); self.assertIn('allowed-tools must be one comma-separated line', p.stdout)
+        open(os.path.join(s, 'SKILL.md'), 'w').write(base % 'allowed-tools: Read, Write\n')
+        p = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'scripts/check-skills.py'), d], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stdout)
+
+
 class Wiring(unittest.TestCase):
     def test_skills_require_self_check(self):
         for skill, script in (('explainer-visuals', 'validate-explainer.py'), ('plugin-authoring', 'validate-plugin.py')):

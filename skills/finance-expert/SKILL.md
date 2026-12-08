@@ -4,11 +4,7 @@ version: 1.0.0
 description: Expert-level financial systems, FinTech, banking, payments, and financial technology
 category: domains
 tags: [finance, fintech, banking, payments, trading, accounting]
-allowed-tools:
-  - Read
-  - Write
-  - Edit
-  - Bash(*)
+allowed-tools: Read, Write, Edit, Bash(*)
 ---
 
 # Finance Expert
