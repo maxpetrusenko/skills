@@ -1,6 +1,7 @@
 ---
 name: react-native-best-practices
 description: "React Native performance work: enforce with the React Native ESLint config and profile on a release build"
+lint-targets: @react-native/eslint-config, eslint-plugin-react-hooks, eslint-config-expo
 ---
 
 # React Native Best Practices

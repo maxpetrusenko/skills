@@ -46,7 +46,10 @@ for name in sorted(os.listdir(ROOT)):
         continue
     skm = os.path.join(d, 'SKILL.md')
     if not os.path.exists(skm):
-        errors.append(f'{name}: no SKILL.md')
+        nested = any(f == 'SKILL.md' for _, _, fs in os.walk(d) for f in fs)
+        if nested or os.path.exists(os.path.join(d, 'RETAINED.md')):
+            continue  # a bundle of nested skills, or code kept on purpose (RETAINED.md explains why)
+        errors.append(f'{name}: no SKILL.md (add one, or RETAINED.md if only code is kept)')
         continue
     txt = open(skm, errors='replace').read()
     fm = frontmatter(txt)

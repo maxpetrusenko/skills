@@ -1,6 +1,7 @@
 ---
 name: vercel-react-best-practices
 description: "React and Next.js work: enforce rules with the official ESLint plugins and measure performance instead of reading rule lists"
+lint-targets: eslint-plugin-react-hooks, eslint-plugin-jsx-a11y, eslint-config-next, eslint-plugin-react-compiler
 ---
 
 # Vercel React Best Practices

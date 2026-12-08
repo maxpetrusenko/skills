@@ -1,6 +1,7 @@
 ---
 name: vue-best-practices
 description: "Vue 3 and Nuxt code: enforce with eslint-plugin-vue and vue-tsc, then apply the judgment bullets"
+lint-targets: eslint-plugin-vue, @vue/eslint-config-typescript, vue-tsc
 ---
 
 # Vue Best Practices

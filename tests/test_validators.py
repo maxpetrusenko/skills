@@ -145,6 +145,94 @@ class CheckSkills(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout)
 
 
+CHECK = os.path.join(ROOT, 'scripts/check-skills.py')
+POINT = os.path.join(ROOT, 'scripts/check-pointers.py')
+
+
+def skills_dir(files):
+    d = tempfile.mkdtemp()
+    for rel, body in files.items():
+        p = os.path.join(d, rel); os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, 'w') as f: f.write(body)
+    return d
+
+
+def run_check(d):
+    p = subprocess.run([sys.executable, '-I', CHECK, d], capture_output=True, text=True)
+    return p.returncode, p.stdout
+
+
+BODY = 'body text ' * 60
+
+
+class DanglingPath(unittest.TestCase):
+    def fm(self, extra=''):
+        return '---\nname: demo\ndescription: d\n---\n' + extra + BODY
+
+    def test_dangling_backtick_path_fails(self):
+        rc, out = run_check(skills_dir({'demo/SKILL.md': self.fm('See `references/gone.md`.\n')}))
+        self.assertEqual(rc, 1); self.assertIn('referenced path missing: references/gone.md', out)
+
+    def test_dangling_link_fails(self):
+        rc, out = run_check(skills_dir({'demo/SKILL.md': self.fm('See [x](scripts/gone.sh).\n')}))
+        self.assertEqual(rc, 1); self.assertIn('scripts/gone.sh', out)
+
+    def test_existing_path_passes(self):
+        rc, out = run_check(skills_dir({'demo/SKILL.md': self.fm('See `references/here.md`.\n'), 'demo/references/here.md': 'x'}))
+        self.assertEqual(rc, 0, out)
+
+    def test_path_inside_code_fence_is_an_example(self):
+        rc, out = run_check(skills_dir({'demo/SKILL.md': self.fm('```\nreferences/gone.md\n```\n')}))
+        self.assertEqual(rc, 0, out)
+
+
+class RetainedDirs(unittest.TestCase):
+    def test_dir_without_skill_md_fails(self):
+        rc, out = run_check(skills_dir({'orphan/tool.py': 'print(1)'}))
+        self.assertEqual(rc, 1); self.assertIn('no SKILL.md', out)
+
+    def test_retained_marker_passes(self):
+        self.assertEqual(run_check(skills_dir({'orphan/tool.py': 'print(1)', 'orphan/RETAINED.md': 'kept'}))[0], 0)
+
+    def test_nested_bundle_passes(self):
+        self.assertEqual(run_check(skills_dir({'bundle/a/SKILL.md': '---\nname: a\ndescription: d\n---\n'}))[0], 0)
+
+
+class Pointers(unittest.TestCase):
+    def load(self):
+        spec = importlib.util.spec_from_file_location('check_pointers', POINT)
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+
+    def tree(self, targets, body):
+        files = {}
+        m = self.load()
+        for n in m.POINTER_SKILLS:
+            files[f'{n}/SKILL.md'] = f'---\nname: {n}\ndescription: d\nlint-targets: {targets}\n---\n{body}'
+        return skills_dir(files)
+
+    def test_pass(self):
+        m = self.load(); d = self.tree('eslint-plugin-foo', 'use `eslint-plugin-foo`')
+        self.assertEqual(m.check(d), ([], []))
+
+    def test_target_not_named_in_body_fails(self):
+        m = self.load(); fails, _ = m.check(self.tree('eslint-plugin-foo', 'no mention'))
+        self.assertTrue(any('not named in the body' in f for f in fails))
+
+    def test_missing_lint_targets_fails(self):
+        m = self.load(); d = skills_dir({f'{n}/SKILL.md': f'---\nname: {n}\ndescription: d\n---\nx' for n in m.POINTER_SKILLS})
+        self.assertTrue(any('lint-targets missing' in f for f in m.check(d)[0]))
+
+    def test_online_404_fails_and_200_passes(self):
+        m = self.load(); d = self.tree('eslint-plugin-foo', 'use `eslint-plugin-foo`')
+        import urllib.error
+        def nf(u): raise urllib.error.HTTPError(u, 404, 'nf', {}, None)
+        self.assertTrue(any('not found on npm' in f for f in m.check(d, True, nf)[0]))
+        self.assertEqual(m.check(d, True, lambda u: 200)[0], [])
+
+    def test_real_repo_pointers_are_well_formed(self):
+        m = self.load(); self.assertEqual(m.check(os.path.join(ROOT, 'skills'))[0], [])
+
+
 class Wiring(unittest.TestCase):
     def test_skills_require_self_check(self):
         for skill, script in (('explainer-visuals', 'validate-explainer.py'), ('plugin-authoring', 'validate-plugin.py')):

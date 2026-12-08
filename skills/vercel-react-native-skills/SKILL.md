@@ -1,6 +1,7 @@
 ---
 name: vercel-react-native-skills
 description: "React Native and Expo app work: enforce with Expo/React Native ESLint config, use judgment bullets for performance"
+lint-targets: eslint-config-expo, @react-native/eslint-config, eslint-plugin-react-hooks
 ---
 
 # Vercel React Native Skills

@@ -1,6 +1,7 @@
 ---
 name: nestjs-best-practices
 description: "NestJS code review and refactoring: enforce conventions with the Nest CLI ESLint setup instead of reading rule lists"
+lint-targets: typescript-eslint, @darraghor/eslint-plugin-nestjs-typed, class-validator, helmet
 ---
 
 # Nestjs Best Practices
