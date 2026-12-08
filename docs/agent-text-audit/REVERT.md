@@ -10,7 +10,7 @@ Base: `45f86ef` (origin/main), tag `pre-agent-text-audit-2026-12-07` (pushed). B
 | 4 | dcf9f83 | 5 lint-able skills reduced to pointers | `git revert dcf9f83` |
 | 5 | d2d76b8 | delete humanizer, explainer-visuals, frontend-design (ablation) | `git revert d2d76b8` |
 | 6 | 89d5439 | extra check-skills rules, name fixes, chmod, remove symlink | `git revert 89d5439` |
-| 7 | SELF | scorecard, rules-to-checks, eval files, REVERT.md | `git revert SELF` |
+| 7 | ad072cc | scorecard, rules-to-checks, eval files, REVERT.md | `git revert ad072cc` |
 
 Reverting commit 3 before commit 6 may conflict in scripts/check-skills.py; revert 6 first, then 3.
 
