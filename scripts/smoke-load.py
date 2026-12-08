@@ -8,7 +8,7 @@ Run on the mini via ~/agent-text-audit/queue.sh, never on pro.
 import json, os, re, shutil, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BASE = ['claude', '-p', '--model', 'sonnet', '--output-format', 'stream-json', '--verbose', '--setting-sources', 'project,local']
+BASE = ['--model', 'sonnet', '--output-format', 'stream-json', '--verbose', '--setting-sources', 'project,local']
 
 
 def events(text):
@@ -49,7 +49,7 @@ def hidden(name):
 
 
 def run(args, cwd, prompt):
-    p = subprocess.run(BASE + args + [prompt], cwd=cwd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=600)
+    p = subprocess.run(['claude', '-p', prompt] + BASE + args, cwd=cwd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=600)
     return p.stdout
 
 
