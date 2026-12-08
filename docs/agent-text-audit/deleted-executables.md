@@ -1,4 +1,6 @@
-# Executable files inside deleted skills (policy 4)
+# Executable files inside deleted skills (policy 4): all restored
+
+Status: all 148 files are restored byte for byte (82b25dd), whole skills where the text was restored, code only with RETAINED.md otherwise. Duplicates of kept files are dedupe candidates for Max.
 
 Total: 148 files, 965,459 bytes, 11 skills. Matched by extension (sh, py, js, mjs, ts, tsx, ps1, ...) or `/bin/`. Class notes: byte-identical copy kept elsewhere = no loss; vendored library example or generator = upstream; skill-specific = would be lost.
 

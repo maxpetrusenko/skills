@@ -235,3 +235,7 @@ Policy `gemini-fix-policy.md`, response `gemini-response.md`. Changes to the ear
 | billing-automation, changelog-automation | deleted by name pattern | restored | standalone guides, not Composio wrappers |
 
 Judge family: Claude Haiku for every run (same family as the Sonnet worker). Per-skill discrimination table: `gemini-response.md`. Evidence class for the remaining deletions: `deletion-evidence.md`. Executable files inside deleted skills (policy 4): `deleted-executables.md`.
+
+# Policy follow-up (2026-12-08, commit 82b25dd)
+
+Restored: all 148 executable files, the 26 dangling-path skills (dead references removed, not the skills), the 12 vendored-doc skills with no machine-checkable marker. Added: dangling-path tests, RETAINED.md rule, `scripts/check-pointers.py` for the 5 pointer skills. Deletions that remain: 832 Composio wrappers, the identical bundle, nuxt, resend, elysiajs, artifacts-builder, pi-planning-with-files (code files of the last four kept). Evidence per group: `deletion-evidence.md`; response: `gemini-response.md`. The decision table above is unchanged for the three ablated skills except that humanizer and frontend-design are kept (inconclusive).

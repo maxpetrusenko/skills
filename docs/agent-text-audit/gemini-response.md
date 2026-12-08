@@ -24,6 +24,22 @@ Per skill, using the policy ceiling rule (ceiling-bound = all medians >= 9.5 or 
 - Power: n=3 per cell, so one run moves a median by up to a full step; margins under about 1 point are noise. explainer-visuals (+4.25) is the only difference larger than the observed run-to-run spread (C 4.77-6.15, B 8.22-9.6).
 - Global instruction and history leaks: ablation runs used `--setting-sources project,local` and the init events list only built-in skills in C, so user-scope skills did not load. No run issued `git show`, `git log` or `git checkout` against the audit tag or the repo clone (checked in eval2 and eval3 jsonl). Global `~/.claude/CLAUDE.md` is excluded by `--setting-sources`; I did not verify that no other global memory file loaded.
 
-## Policy 4 (executable code in deleted skills): REPORT
+## Policy 4 (executable code in deleted skills): CONFIRMED, fixed
 
-148 executable files (965,459 bytes) were deleted inside 11 skills. Not restored here; the owner decides. Detail in `deleted-executables.md`.
+148 executable files (965,459 bytes) in 11 skills had been deleted. All 148 are restored byte for byte from the tag (checked: every path exists in the tree). Whole skills came back where their text came back (ai-elements, microsoft-foundry, reka-ui, document-skills, documentation-update). For skills whose text stays deleted, only the code was restored, each dir marked with `RETAINED.md`: elysiajs (14 files), resend (1), pi-planning-with-files (5), artifacts-builder (2). nestjs-best-practices got its 2 build scripts back. Byte-identical copies (pi-planning-with-files and artifacts-builder scripts have the same git blobs as the kept planning-with-files and web-artifacts-builder) are restored too and are dedupe candidates for Max to decide. Regression tests: `tests/test_validators.py::RetainedDirs` (a dir without SKILL.md fails unless it is a nested bundle or has RETAINED.md).
+
+## Policy 3(c) dangling references: CONFIRMED, fixed
+
+The 26 dangling-path skills deleted in commit 3 are restored; only the dead references were removed (103 lines: list items and "Reference: see X" lines; empty sections dropped), plus `skill-development`'s frontmatter name (`Skill Development` to `skill-development`) and `proactive-agent`'s step 5, which pointed to a missing script. `connect-apps-plugin` (README and commands, never a skill) is kept with RETAINED.md. The dangling-path check (`scripts/check-skills.py`, prose backticks and links outside code fences) fails on a missing path; tests: `tests/test_validators.py::DanglingPath` (fail on backtick path, fail on link, pass when the file exists, fenced example ignored).
+
+## Policy 3 unmarked vendored docs: restored, candidates for Max to remove
+
+These 12 skills are library or vendor documentation with no machine-checkable upstream marker, so the deletion could not be justified as verifiably RESTATES. All restored. If Max wants them gone, they are the removal candidates (bytes at the base tag, from `bytes.sh`: 4,651,354 together): ai-elements, cloudflare, mcp-apps-builder, microsoft-foundry, reka-ui, remotion-best-practices, sandbox-agent, shadcn-ui, tsdown, turborepo, vue-debug-guides, vueuse-functions.
+
+## Pointer skills (commit 4): CONFIRMED, fixed with a registered check
+
+`scripts/check-pointers.py` (CI runs `--online`): each of the 5 pointer skills must have `lint-targets` in its frontmatter, every target must be named in the body, and every target must exist on the npm registry (404 fails; a network error only warns). It ran on the mini: 17 targets, 0 problems. Tests: `tests/test_validators.py::Pointers` (pass, target missing from the body, missing `lint-targets`, 404 fails and 200 passes, the real repo pointers are well formed). The check proves the pointer resolves; it does not prove the consumer repo enables the rules, which stays a judgment point.
+
+## Still deleted (evidence holds)
+
+832 Composio wrappers and the byte-identical `composio-skills` bundle, nuxt, resend and elysiajs (marked upstream; their code files are restored), artifacts-builder and pi-planning-with-files (duplicates; code restored). See `deletion-evidence.md`.
