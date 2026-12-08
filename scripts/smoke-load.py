@@ -5,7 +5,7 @@ Run on the mini via ~/agent-text-audit/queue.sh, never on pro.
   scripts/smoke-load.py                 list check: all repo skills appear in the init event
   scripts/smoke-load.py --invoke NAME   also invoke NAME with the Skill tool allowed; its body must be injected
 """
-import json, os, shutil, subprocess, sys, tempfile
+import json, os, re, shutil, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = ['claude', '-p', '--model', 'sonnet', '--output-format', 'stream-json', '--verbose', '--setting-sources', 'project,local']
@@ -42,6 +42,12 @@ def skill_outcome(text, name):
     return result
 
 
+def hidden(name):
+    """user-invocable: false skills are not listed in the init event by design."""
+    head = open(os.path.join(ROOT, 'skills', name, 'SKILL.md'), errors='replace').read(2000)
+    return bool(re.search(r'^user-invocable\s*:\s*false\s*$', head, re.M))
+
+
 def run(args, cwd, prompt):
     p = subprocess.run(BASE + args + [prompt], cwd=cwd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=600)
     return p.stdout
@@ -49,11 +55,12 @@ def run(args, cwd, prompt):
 
 def main():
     invoke = [sys.argv[i + 1] for i, a in enumerate(sys.argv) if a == '--invoke']
-    names = sorted(d for d in os.listdir(os.path.join(ROOT, 'skills')) if os.path.isfile(os.path.join(ROOT, 'skills', d, 'SKILL.md')))
+    all_names = sorted(d for d in os.listdir(os.path.join(ROOT, 'skills')) if os.path.isfile(os.path.join(ROOT, 'skills', d, 'SKILL.md')))
+    names = [n for n in all_names if not hidden(n)]
     tmp = tempfile.mkdtemp(prefix='smoke-load-')
     dst = os.path.join(tmp, '.claude', 'skills')
     os.makedirs(dst)
-    for n in names:
+    for n in all_names:
         shutil.copytree(os.path.join(ROOT, 'skills', n), os.path.join(dst, n))
     fails = []
     got = init_skills(run(['--max-turns', '1'], tmp, 'Reply with the word ok.'))
@@ -62,9 +69,9 @@ def main():
     else:
         missing = [n for n in names if n not in got]
         fails += [f'not listed in init: {n}' for n in missing]
-        print(f'{len(names) - len(missing)}/{len(names)} skills listed')
+        print(f'{len(names) - len(missing)}/{len(names)} skills listed ({len(all_names) - len(names)} user-invocable:false skills excluded)')
     for n in invoke:
-        out = run(['--max-turns', '3', '--permission-mode', 'acceptEdits', '--allowedTools', 'Skill', 'Read'], tmp, f'Use the {n} skill. Then stop.')
+        out = run(['--max-turns', '3', '--permission-mode', 'acceptEdits', '--allowedTools', 'Skill', 'Read'], tmp, f'Use the {n} skill on this text: "It is a testament to the vibrant tapestry of the city." Keep the reply short.')
         r = skill_outcome(out, n)
         print(f'{n}: {r}')
         if r != 'loaded':
