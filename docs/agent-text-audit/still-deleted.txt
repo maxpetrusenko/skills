@@ -1,4 +1,5 @@
 # Skill directories still deleted at branch HEAD vs tag pre-agent-text-audit-2026-12-07 (generated: git ls-tree base minus HEAD; 834 dirs).
+# One symlink (everything-claude-code, machine-local path) is also removed; see deletion-evidence.md G7.
 # Four more dirs lost text but kept code: artifacts-builder, elysiajs, pi-planning-with-files, resend (RETAINED.md).
 -21risk-automation
 -2chat-automation

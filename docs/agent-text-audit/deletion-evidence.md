@@ -10,6 +10,7 @@ Byte figures come from `~/agent-text-audit/bytes.sh` run on the mini (tag vs bra
 | G2 `*-automation` Composio wrappers | 832 | 2,713,101 | 0 | WRAPPER, verified | 832 of 832 SKILL.md name composio; 770 call `RUBE_SEARCH_TOOLS` (tool schemas come from the toolkit at runtime); each dir holds SKILL.md only |
 | G3 vendored with upstream marker | 3: nuxt, resend, elysiajs | 462,387 | 15,825 (code restored) | VENDORED-MARKED | nuxt `source: Generated from https://github.com/nuxt/nuxt`; resend `source: https://github.com/resend/resend-skills`; elysiajs says to consult elysiajs.com/llms.txt for examples and API |
 | G5 near-duplicate losers | 2: artifacts-builder, pi-planning-with-files | 94,424 | 61,331 (code, tarball and LICENSE restored) | DUPLICATE | artifacts-builder vs web-artifacts-builder Jaccard 0.997, script blobs identical; pi-planning-with-files vs planning-with-files 0.87, script blobs identical |
+| G7 machine-local symlink | 1: everything-claude-code (mode 120000, 64 bytes) | 64 | 0 | DEAD-REFERENCE, verified | the blob is the path `/Users/maxpetrusenko/Desktop/Projects/oss/everything-claude-code`, outside the repo; removed in 89d5439 and now rejected by the symlink rule in `check-skills.py` (`CheckSkills` symlink tests) |
 
 ## Restored after the policy review
 
