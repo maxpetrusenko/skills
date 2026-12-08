@@ -95,3 +95,79 @@ The `skills` total includes images and scripts, not only agent text. Commits 2 t
 ## Recurring failure modes in runs and where they went
 
 Dark theme and system fonts in explainer outputs, and shorthand-only animations in landing pages, recur. They are covered by probes in `eval/probes/`, not prose. No new check was added to the repo for them because the skills that described them are deleted and the repo ships no UI output to lint.
+
+# eval2: forced-load re-run
+
+Why: in the first run the skill loaded in only 4 of 18 A/B runs, so A/B vs C did not measure the skill. In eval2 every A and B task prompt ends with `Use the <name> skill.` The C runs are reused from the first run: C has no skill installed, so the added sentence would do nothing there (the init event of every C run lists no such skill). 18 new runs (3 skills x A,B x 3 reps); same conditions, probes, rubrics and +2 median rule as pre-registered. Prompts, key, per-run raw results and re-judge output are in `docs/agent-text-audit/eval2/`.
+
+Judge: Claude Haiku, blinded, re-run on every eval2 run and on the 9 reused C runs, scoring only the last line of the reply (markdown bold stripped, e.g. `**9**`). This replaces the first-digit parse used in the first run, so the C medians below differ slightly from the first table. Score = probes pass rate x 6 + judge x 0.4.
+
+Load rate: a run counts as loaded when the init event lists the skill AND the Skill tool call returned without error AND the skill body was injected into the conversation (an `Unknown skill` or error result counts as not loaded). History reads (`git show`, `git log`, `git checkout`, the audit tag, the audit repo clone): none in any eval2 run; none excluded.
+
+## Per-run (unblinded)
+
+| id | skill | cond | probes | judge (last line) | score | skill loaded |
+|---|---|---|---|---|---|---|
+| q6771 | explainer-visuals | A | 10/13 | 9 | 8.22 | yes |
+| q7f66 | explainer-visuals | A | 11/13 | 7 | 7.88 | yes |
+| qf8a1 | explainer-visuals | A | 11/13 | 9 | 8.68 | yes |
+| q5f5d | explainer-visuals | B | 13/13 | 9 | 9.6 | yes |
+| q2ee3 | explainer-visuals | B | 10/13 | 9 | 8.22 | yes |
+| q151d | explainer-visuals | B | 11/13 | 10 | 9.08 | yes |
+| r5975 | explainer-visuals | C | 9/13 | 5 | 6.15 | n/a (C, reused) |
+| r9199 | explainer-visuals | C | 7/13 | 4 | 4.83 | n/a (C, reused) |
+| r07d8 | explainer-visuals | C | 6/13 | 5 | 4.77 | n/a (C, reused) |
+| q22f2 | frontend-design | A | 11/13 | 9 | 8.68 | yes |
+| qb176 | frontend-design | A | 13/13 | 9 | 9.6 | yes |
+| qdbc7 | frontend-design | A | 12/13 | 9 | 9.14 | yes |
+| q1972 | frontend-design | B | 13/13 | 9 | 9.6 | yes |
+| q8532 | frontend-design | B | 11/13 | 8 | 8.28 | yes |
+| q486b | frontend-design | B | 12/13 | 9 | 9.14 | yes |
+| r65bb | frontend-design | C | 10/13 | 9 | 8.22 | n/a (C, reused) |
+| r1c82 | frontend-design | C | 10/13 | 8 | 7.82 | n/a (C, reused) |
+| rb99a | frontend-design | C | 10/13 | 8 | 7.82 | n/a (C, reused) |
+| qf7e1 | humanizer | A | 13/15 | 8 | 8.4 | no (Skill tool error) |
+| qbdae | humanizer | A | 12/15 | 8 | 8.0 | no (Skill tool error) |
+| q96b5 | humanizer | A | 12/15 | 8 | 8.0 | no (Skill tool error) |
+| q5842 | humanizer | B | 13/15 | 8 | 8.4 | no (Skill tool error) |
+| q682a | humanizer | B | 14/15 | 8 | 8.8 | no (Skill tool error) |
+| qa01e | humanizer | B | 13/15 | 9 | 8.8 | no (Skill tool error) |
+| r9c78 | humanizer | C | 14/15 | 8 | 8.8 | n/a (C, reused) |
+| r0ffc | humanizer | C | 14/15 | 9 | 9.2 | n/a (C, reused) |
+| r89a4 | humanizer | C | 12/15 | 8 | 8.0 | n/a (C, reused) |
+
+## Medians and rule
+
+| skill | load rate in A | A | B | C | A vs B | B vs C | outcome |
+|---|---|---|---|---|---|---|---|
+| humanizer | 0/3 | 8.00 | 8.80 | 8.80 | B (-0.80) | C (+0.00) | untested, kept (load rate in A 0/3) |
+| explainer-visuals | 3/3 | 8.22 | 9.08 | 4.83 | B (-0.86) | keep (+4.25) | keep B (SKILL.md only); references/ deleted (never opened) |
+| frontend-design | 3/3 | 9.14 | 9.14 | 7.82 | B (+0.00) | C (+1.32) | delete skill text |
+
+Load detail: humanizer: 0/3 (Skill tool returned is_error for all 6 A/B runs: "Execute skill: humanizer"; the body was never injected); explainer-visuals: 3/3 (body injected in all 6 A/B runs); frontend-design: 3/3 (body injected in all 6 A/B runs).
+
+Outcomes applied on the branch (commit `ea7ec33`):
+- explainer-visuals: B beats C by 4.25 (A 8.22, B 9.08, C 4.83). Keep the SKILL.md-only version; `references/` (14 files, opened in 0 runs) removed and the four reference bullets dropped from SKILL.md. The validator and required self-check stay.
+- frontend-design: A 9.14, B 9.14, C 7.82; B beats C by 1.32, under the +2 margin. Skill deleted; `validate-frontend.py` moved to `scripts/` (used by the ui-ux-pro-max rule rows); LICENSE moved to `docs/agent-text-audit/retired/`.
+- humanizer: untested, kept. Defect found: the Skill tool returns an error for humanizer in this repo's version (cause not verified; its frontmatter has `version` and an `allowed-tools` list that other skills lack), so a forced `Use the humanizer skill` cannot load it. Fix the frontmatter and re-test; not done here.
+
+Caveats: n=3 per cell; Haiku judge; the explainer A-vs-B difference (B +0.86) is within noise; the first-run table above used the unforced prompt and a first-digit judge parse, and is superseded by this section for the keep or delete decision.
+
+## Bytes after eval2 (from `~/agent-text-audit/bytes.sh`, base tag vs branch HEAD ea7ec33)
+
+```
+path                                                         pre-agent-text-audit-2026-12-07       HEAD
+skills                                                         52214133   30313486
+scripts                                                           20998      28780
+.github                                                               0        336
+tests                                                                 0       5577
+AGENTS.md                                                         15992      15992
+CLAUDE.md                                                         10924      10924
+TOTAL                                                          52262047   30375095
+path                                                         pre-agent-text-audit-2026-12-07       HEAD
+skills/humanizer                                                  22797      22797
+skills/explainer-visuals                                         939645       9858
+skills/frontend-design                                            14306          0
+TOTAL                                                            976748      32655
+     480
+```

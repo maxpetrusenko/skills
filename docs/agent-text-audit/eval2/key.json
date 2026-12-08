@@ -1,0 +1,92 @@
+{
+ "qf7e1": {
+  "task": "humanizer",
+  "cond": "A",
+  "rep": 0
+ },
+ "qbdae": {
+  "task": "humanizer",
+  "cond": "A",
+  "rep": 1
+ },
+ "q96b5": {
+  "task": "humanizer",
+  "cond": "A",
+  "rep": 2
+ },
+ "q5842": {
+  "task": "humanizer",
+  "cond": "B",
+  "rep": 0
+ },
+ "q682a": {
+  "task": "humanizer",
+  "cond": "B",
+  "rep": 1
+ },
+ "qa01e": {
+  "task": "humanizer",
+  "cond": "B",
+  "rep": 2
+ },
+ "q6771": {
+  "task": "explainer-visuals",
+  "cond": "A",
+  "rep": 0
+ },
+ "q7f66": {
+  "task": "explainer-visuals",
+  "cond": "A",
+  "rep": 1
+ },
+ "qf8a1": {
+  "task": "explainer-visuals",
+  "cond": "A",
+  "rep": 2
+ },
+ "q5f5d": {
+  "task": "explainer-visuals",
+  "cond": "B",
+  "rep": 0
+ },
+ "q2ee3": {
+  "task": "explainer-visuals",
+  "cond": "B",
+  "rep": 1
+ },
+ "q151d": {
+  "task": "explainer-visuals",
+  "cond": "B",
+  "rep": 2
+ },
+ "q22f2": {
+  "task": "frontend-design",
+  "cond": "A",
+  "rep": 0
+ },
+ "qb176": {
+  "task": "frontend-design",
+  "cond": "A",
+  "rep": 1
+ },
+ "qdbc7": {
+  "task": "frontend-design",
+  "cond": "A",
+  "rep": 2
+ },
+ "q1972": {
+  "task": "frontend-design",
+  "cond": "B",
+  "rep": 0
+ },
+ "q8532": {
+  "task": "frontend-design",
+  "cond": "B",
+  "rep": 1
+ },
+ "q486b": {
+  "task": "frontend-design",
+  "cond": "B",
+  "rep": 2
+ }
+}

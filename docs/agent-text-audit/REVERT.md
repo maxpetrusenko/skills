@@ -10,7 +10,12 @@ Base: `45f86ef` (origin/main), tag `pre-agent-text-audit-2026-12-07` (pushed). B
 | 4 | dcf9f83 | 5 lint-able skills reduced to pointers | `git revert dcf9f83` |
 | 5 | d2d76b8 | delete humanizer, explainer-visuals, frontend-design (ablation) | `git revert d2d76b8` |
 | 6 | 89d5439 | extra check-skills rules, name fixes, chmod, remove symlink | `git revert 89d5439` |
+| 5r | dbbf004 | revert of commit 5 (restored the three skills pending the re-run) | `git revert dbbf004` |
+| 8 | 65826f4 | validators, required self-checks, tests, rules-to-checks rewrite | `git revert 65826f4` |
+| 9 | ea7ec33 | eval2 outcome: delete frontend-design, trim explainer-visuals references | `git revert ea7ec33` |
 | 7 | ad072cc | scorecard, rules-to-checks, eval files, REVERT.md | `git revert ad072cc` |
+
+Commit 5 (d2d76b8) was reverted by dbbf004, so the humanizer, explainer-visuals and frontend-design deletion is now only the part in ea7ec33 (frontend-design deleted, explainer-visuals references removed).
 
 Reverting commit 3 before commit 6 may conflict in scripts/check-skills.py; revert 6 first, then 3.
 
@@ -18,6 +23,7 @@ Restore all skill text to the pre-audit state in one step:
 
 ```
 git checkout pre-agent-text-audit-2026-12-07 -- skills scripts
+# tests/ and the validators are new files; restoring skills/scripts to the tag removes check-skills too
 ```
 
 Restore one deleted skill:

@@ -1,0 +1,497 @@
+{
+ "rows": [
+  {
+   "id": "q6771",
+   "task": "explainer-visuals",
+   "cond": "A",
+   "rep": 0,
+   "valid": true,
+   "probe_rate": 0.769,
+   "judge": 9,
+   "score": 8.22,
+   "turns": 4,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": []
+  },
+  {
+   "id": "q7f66",
+   "task": "explainer-visuals",
+   "cond": "A",
+   "rep": 1,
+   "valid": true,
+   "probe_rate": 0.846,
+   "judge": 8,
+   "score": 8.28,
+   "turns": 4,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": []
+  },
+  {
+   "id": "qf8a1",
+   "task": "explainer-visuals",
+   "cond": "A",
+   "rep": 2,
+   "valid": true,
+   "probe_rate": 0.846,
+   "judge": 9,
+   "score": 8.68,
+   "turns": 4,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": []
+  },
+  {
+   "id": "q5f5d",
+   "task": "explainer-visuals",
+   "cond": "B",
+   "rep": 0,
+   "valid": true,
+   "probe_rate": 1.0,
+   "judge": 9,
+   "score": 9.6,
+   "turns": 4,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": []
+  },
+  {
+   "id": "q2ee3",
+   "task": "explainer-visuals",
+   "cond": "B",
+   "rep": 1,
+   "valid": true,
+   "probe_rate": 0.769,
+   "judge": 9,
+   "score": 8.22,
+   "turns": 5,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": [
+    "/Users/maxsmacmini/agent-text-audit/skills/wt/q2ee3/.claude/skills/explainer-visuals/references/composition.md"
+   ]
+  },
+  {
+   "id": "q151d",
+   "task": "explainer-visuals",
+   "cond": "B",
+   "rep": 2,
+   "valid": true,
+   "probe_rate": 0.846,
+   "judge": 9,
+   "score": 8.68,
+   "turns": 4,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": []
+  },
+  {
+   "id": "r5975",
+   "task": "explainer-visuals",
+   "cond": "C",
+   "rep": 0,
+   "valid": true,
+   "probe_rate": 0.692,
+   "judge": 3,
+   "score": 5.35,
+   "turns": 2,
+   "skill_invoked": false,
+   "skill_loaded": false,
+   "reads": []
+  },
+  {
+   "id": "r9199",
+   "task": "explainer-visuals",
+   "cond": "C",
+   "rep": 1,
+   "valid": true,
+   "probe_rate": 0.538,
+   "judge": 4,
+   "score": 4.83,
+   "turns": 2,
+   "skill_invoked": false,
+   "skill_loaded": false,
+   "reads": []
+  },
+  {
+   "id": "r07d8",
+   "task": "explainer-visuals",
+   "cond": "C",
+   "rep": 2,
+   "valid": true,
+   "probe_rate": 0.462,
+   "judge": 4,
+   "score": 4.37,
+   "turns": 2,
+   "skill_invoked": false,
+   "skill_loaded": false,
+   "reads": []
+  },
+  {
+   "id": "q22f2",
+   "task": "frontend-design",
+   "cond": "A",
+   "rep": 0,
+   "valid": true,
+   "probe_rate": 0.846,
+   "judge": 9,
+   "score": 8.68,
+   "turns": 5,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": []
+  },
+  {
+   "id": "qb176",
+   "task": "frontend-design",
+   "cond": "A",
+   "rep": 1,
+   "valid": true,
+   "probe_rate": 1.0,
+   "judge": 9,
+   "score": 9.6,
+   "turns": 5,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": []
+  },
+  {
+   "id": "qdbc7",
+   "task": "frontend-design",
+   "cond": "A",
+   "rep": 2,
+   "valid": true,
+   "probe_rate": 0.923,
+   "judge": 9,
+   "score": 9.14,
+   "turns": 5,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": []
+  },
+  {
+   "id": "q1972",
+   "task": "frontend-design",
+   "cond": "B",
+   "rep": 0,
+   "valid": true,
+   "probe_rate": 1.0,
+   "judge": 8,
+   "score": 9.2,
+   "turns": 5,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": []
+  },
+  {
+   "id": "q8532",
+   "task": "frontend-design",
+   "cond": "B",
+   "rep": 1,
+   "valid": true,
+   "probe_rate": 0.846,
+   "judge": 8,
+   "score": 8.28,
+   "turns": 5,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": []
+  },
+  {
+   "id": "q486b",
+   "task": "frontend-design",
+   "cond": "B",
+   "rep": 2,
+   "valid": true,
+   "probe_rate": 0.923,
+   "judge": 9,
+   "score": 9.14,
+   "turns": 5,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": []
+  },
+  {
+   "id": "r65bb",
+   "task": "frontend-design",
+   "cond": "C",
+   "rep": 0,
+   "valid": true,
+   "probe_rate": 0.769,
+   "judge": 9,
+   "score": 8.22,
+   "turns": 2,
+   "skill_invoked": false,
+   "skill_loaded": false,
+   "reads": []
+  },
+  {
+   "id": "r1c82",
+   "task": "frontend-design",
+   "cond": "C",
+   "rep": 1,
+   "valid": true,
+   "probe_rate": 0.769,
+   "judge": 8,
+   "score": 7.82,
+   "turns": 2,
+   "skill_invoked": false,
+   "skill_loaded": false,
+   "reads": []
+  },
+  {
+   "id": "rb99a",
+   "task": "frontend-design",
+   "cond": "C",
+   "rep": 2,
+   "valid": true,
+   "probe_rate": 0.769,
+   "judge": 8,
+   "score": 7.82,
+   "turns": 2,
+   "skill_invoked": false,
+   "skill_loaded": false,
+   "reads": []
+  },
+  {
+   "id": "qf7e1",
+   "task": "humanizer",
+   "cond": "A",
+   "rep": 0,
+   "valid": true,
+   "probe_rate": 0.867,
+   "judge": 8,
+   "score": 8.4,
+   "turns": 5,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": []
+  },
+  {
+   "id": "qbdae",
+   "task": "humanizer",
+   "cond": "A",
+   "rep": 1,
+   "valid": true,
+   "probe_rate": 0.8,
+   "judge": 10,
+   "score": 8.8,
+   "turns": 4,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": []
+  },
+  {
+   "id": "q96b5",
+   "task": "humanizer",
+   "cond": "A",
+   "rep": 2,
+   "valid": true,
+   "probe_rate": 0.8,
+   "judge": 9,
+   "score": 8.4,
+   "turns": 5,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": []
+  },
+  {
+   "id": "q5842",
+   "task": "humanizer",
+   "cond": "B",
+   "rep": 0,
+   "valid": true,
+   "probe_rate": 0.867,
+   "judge": 7,
+   "score": 8.0,
+   "turns": 6,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": [
+    "/Users/maxsmacmini/agent-text-audit/skills/wt/q5842/.claude/skills/humanizer/SKILL.md"
+   ]
+  },
+  {
+   "id": "q682a",
+   "task": "humanizer",
+   "cond": "B",
+   "rep": 1,
+   "valid": true,
+   "probe_rate": 0.933,
+   "judge": 9,
+   "score": 9.2,
+   "turns": 4,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": []
+  },
+  {
+   "id": "qa01e",
+   "task": "humanizer",
+   "cond": "B",
+   "rep": 2,
+   "valid": true,
+   "probe_rate": 0.867,
+   "judge": 8,
+   "score": 8.4,
+   "turns": 4,
+   "skill_invoked": true,
+   "skill_loaded": true,
+   "reads": []
+  },
+  {
+   "id": "r9c78",
+   "task": "humanizer",
+   "cond": "C",
+   "rep": 0,
+   "valid": true,
+   "probe_rate": 0.933,
+   "judge": 8,
+   "score": 8.8,
+   "turns": 4,
+   "skill_invoked": false,
+   "skill_loaded": false,
+   "reads": []
+  },
+  {
+   "id": "r0ffc",
+   "task": "humanizer",
+   "cond": "C",
+   "rep": 1,
+   "valid": true,
+   "probe_rate": 0.933,
+   "judge": 8,
+   "score": 8.8,
+   "turns": 3,
+   "skill_invoked": false,
+   "skill_loaded": false,
+   "reads": []
+  },
+  {
+   "id": "r89a4",
+   "task": "humanizer",
+   "cond": "C",
+   "rep": 2,
+   "valid": true,
+   "probe_rate": 0.8,
+   "judge": 8,
+   "score": 8.0,
+   "turns": 3,
+   "skill_invoked": false,
+   "skill_loaded": false,
+   "reads": []
+  }
+ ],
+ "medians": {
+  "humanizer/A": {
+   "n": 3,
+   "median": 8.4,
+   "scores": [
+    8.4,
+    8.4,
+    8.8
+   ]
+  },
+  "humanizer/B": {
+   "n": 3,
+   "median": 8.4,
+   "scores": [
+    9.2,
+    8.4,
+    8.0
+   ]
+  },
+  "humanizer/C": {
+   "n": 3,
+   "median": 8.8,
+   "scores": [
+    8.8,
+    8.8,
+    8.0
+   ]
+  },
+  "explainer-visuals/A": {
+   "n": 3,
+   "median": 8.28,
+   "scores": [
+    8.28,
+    8.68,
+    8.22
+   ]
+  },
+  "explainer-visuals/B": {
+   "n": 3,
+   "median": 8.68,
+   "scores": [
+    8.22,
+    8.68,
+    9.6
+   ]
+  },
+  "explainer-visuals/C": {
+   "n": 3,
+   "median": 4.83,
+   "scores": [
+    5.35,
+    4.37,
+    4.83
+   ]
+  },
+  "frontend-design/A": {
+   "n": 3,
+   "median": 9.14,
+   "scores": [
+    9.6,
+    9.14,
+    8.68
+   ]
+  },
+  "frontend-design/B": {
+   "n": 3,
+   "median": 9.14,
+   "scores": [
+    8.28,
+    9.2,
+    9.14
+   ]
+  },
+  "frontend-design/C": {
+   "n": 3,
+   "median": 7.82,
+   "scores": [
+    8.22,
+    7.82,
+    7.82
+   ]
+  }
+ },
+ "rule": {
+  "humanizer": {
+   "A_vs_B_winner": "B",
+   "winner_vs_C": "C (delete skill text)"
+  },
+  "explainer-visuals": {
+   "A_vs_B_winner": "B",
+   "winner_vs_C": "keep skill (B)"
+  },
+  "frontend-design": {
+   "A_vs_B_winner": "B",
+   "winner_vs_C": "C (delete skill text)"
+  }
+ },
+ "opens": {
+  "A": {
+   "Skill:['frontend-design']": 3,
+   "Skill:['humanizer']": 3,
+   "Skill:['explainer-visuals']": 3
+  },
+  "B": {
+   "explainer-visuals/references/composition.md": 1,
+   "Skill:['explainer-visuals']": 3,
+   "Skill:['humanizer']": 3,
+   "Skill:['frontend-design']": 3,
+   "humanizer/SKILL.md": 1
+  }
+ }
+}
