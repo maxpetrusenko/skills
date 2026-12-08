@@ -3,7 +3,7 @@ import importlib.util, os, subprocess, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXPL = os.path.join(ROOT, 'skills/explainer-visuals/scripts/validate-explainer.py')
-FRONT = os.path.join(ROOT, 'skills/frontend-design/scripts/validate-frontend.py')
+FRONT = os.path.join(ROOT, 'scripts/validate-frontend.py')
 
 
 def run(script, html):
@@ -110,7 +110,7 @@ class Plugin(unittest.TestCase):
 
 class Wiring(unittest.TestCase):
     def test_skills_require_self_check(self):
-        for skill, script in (('explainer-visuals', 'validate-explainer.py'), ('frontend-design', 'validate-frontend.py'), ('plugin-authoring', 'validate-plugin.py')):
+        for skill, script in (('explainer-visuals', 'validate-explainer.py'), ('plugin-authoring', 'validate-plugin.py')):
             text = open(os.path.join(ROOT, 'skills', skill, 'SKILL.md')).read()
             self.assertIn('Required self-check', text)
             self.assertIn(script, text)

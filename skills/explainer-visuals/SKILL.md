@@ -11,11 +11,6 @@ One reply in, zero to three phone-sized images out. The picture must make the ch
 
 Code that does this in earshot: `src/explain-*.ts`, prompt `prompts/visual-explainer.v4.txt` plus `prompts/visual-explainer-format.v4.txt`, scorer scripts/explain-score.ts (all in the earshot repo, not shipped with this skill). The rules below and the prompt are one rule set; `test/explain-refs.test.ts` fails if they drift.
 
-Details live in `references/`:
-- `references/methods.md`: the four methods, how to run each
-- `references/composition.md`: composition rules with the reasons
-- `references/review-gates.md`: two-second test, then the rubric
-- `references/references.md`: reference images, their input text, Max's ratings and critique, good and bad pairs
 
 ## 1. Image or NO_IMAGE
 
@@ -43,7 +38,7 @@ When unsure, no image. A status-only reply must never get one.
 | Storyboard stills, then HyperFrames | anything that changes over time | static comparisons |
 | Raster image generation with a separate composition reference and a separate style reference | concept or hero images with no literal screen | the player, timings, logs, any exact value |
 
-Raster generation needs a subscription route (for example Codex OAuth image generation). No paid API keys. If no route exists, skip it and say so. See `references/methods.md`.
+Raster generation needs a subscription route (for example Codex OAuth image generation). No paid API keys. If no route exists, skip it and say so.
 
 ## 3. Composition rules (these scored; the first draft did not)
 
@@ -71,7 +66,7 @@ When the numbers are the wait until something appears in the player, merge the t
 1. Two-second test. Render with the headline, subhead, captions and footer hidden. Can someone point at what changed in two seconds? If not, change the composition. Do not touch the prompt first.
 2. Then the Opus rubric: eight areas, every image 8/10 or higher to ship, graded against the reference PNGs. A timeline or state key is graded on whether its states and timing make sense, not on whether it looks like a screenshot.
 
-Run both with `pnpm tsx scripts/explain-score.ts <dir> --min 8`. The demo script writes the bare screenshot next to each image (`*-bare.png`) and the scorer runs the two-second test first, as a hard gate. See `references/review-gates.md`.
+Run both with `pnpm tsx scripts/explain-score.ts <dir> --min 8`. The demo script writes the bare screenshot next to each image (`*-bare.png`) and the scorer runs the two-second test first, as a hard gate.
 
 ## 5. Run it in earshot
 

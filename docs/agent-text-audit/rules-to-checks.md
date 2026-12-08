@@ -1,6 +1,6 @@
 # Rules to checks (Step 2b)
 
-Scope: every rule in the agent-facing text that remains and was reviewed: root `CLAUDE.md` and `AGENTS.md`, and the skills that show use or were converted (research, bizops, plugin-authoring, post-media, visual-studio, agent-teams-exec, ui-ux-pro-max, explainer-visuals, frontend-design, and the 5 lint-pointer skills). The other ~470 skills were never opened in 60 days and were not reviewed rule by rule.
+Scope: every rule in the agent-facing text that remains and was reviewed: root `CLAUDE.md` and `AGENTS.md`, and the skills that show use or were converted (research, bizops, plugin-authoring, post-media, visual-studio, agent-teams-exec, ui-ux-pro-max, explainer-visuals, and the 5 lint-pointer skills). The other ~470 skills were never opened in 60 days and were not reviewed rule by rule.
 
 Status: CHECK = deterministic check in this repo with tests (fail fixture and pass fixture; proofs in `validators-proof.txt`, `check-skills-proof*.txt`). ENFORCED-ELSEWHERE (verified) = the file:line exists on the host named, read directly, not run. DELEGATED = enforced by an official lint config in the consumer repo. NOT-CHECKABLE = reason given. Preferences, workflow order and facts are listed under NOT-A-RULE and not counted.
 
@@ -27,9 +27,6 @@ Status: CHECK = deterministic check in this repo with tests (fail fixture and pa
 | explainer-visuals | Real typeface, not system stacks | CHECK | validate-explainer.py named_typeface; tests Explainer::test_system_font_fails |
 | explainer-visuals | Headline under nine words, PROJECT / KIND eyebrow | CHECK | validate-explainer.py headline, eyebrow; tests Explainer::test_pass and test_mixed_case_eyebrow_passes |
 | explainer-visuals | Run the self-check before reporting done | CHECK | required self-check in SKILL.md; tests Wiring |
-| frontend-design | Avoid cliche fonts; pair two distinctive families | CHECK | skills/frontend-design/scripts/validate-frontend.py no_cliche_fonts, two_distinct_families; tests Frontend::test_cliche_font_fails, test_single_family_fails |
-| frontend-design | Staggered motion, CSS variables, no plain white page, no purple | CHECK | validate-frontend.py staggered_delay, css_vars, background, no_purple; tests Frontend::test_no_stagger_fails, test_shorthand_delay_passes |
-| frontend-design | Run the self-check before reporting done | CHECK | required self-check in SKILL.md; tests Wiring |
 | ui-ux-pro-max | No emoji icons (use SVG) | CHECK | validate-frontend.py no_emoji (proxy for any HTML output); tests FrontendUi::test_emoji_fails |
 | ui-ux-pro-max | cursor-pointer and hover feedback on interactive elements | CHECK | validate-frontend.py cursor_pointer, hover_feedback; tests FrontendUi::test_button_needs_pointer_and_hover |
 | post-media | Render verifies duration against the plan (ffprobe) | CHECK | skills/post-media/bin/post-media.mjs:42,94 dies on a duration mismatch of more than 0.5 s (existing; read, not run) |
@@ -48,11 +45,11 @@ Status: CHECK = deterministic check in this repo with tests (fail fixture and pa
 
 ## Counts
 
-- Rules: 39
-- CHECK: 27
+- Rules: 36
+- CHECK: 24
 - ENFORCED-ELSEWHERE (verified): 5
 - DELEGATED: 2
-- NOT-CHECKABLE: 5 = 13% (target <= 20%: met)
+- NOT-CHECKABLE: 5 = 14% (target <= 20%: met)
 
 Two earlier ENFORCED-ELSEWHERE rows were dropped because no enforcing file:line was found: quiet hours and unslop (now NOT-CHECKABLE above). The agent-teams-exec sizing advice (2 teams of 2) is advice below the verified hard caps, so it moved to NOT-A-RULE.
 
@@ -65,3 +62,5 @@ Facts:
 Preferences and workflow order:
 - agent-teams-exec: team sizing advice (2 teams of 2 plus 1 worker), `project-task-worker` naming, stop idle teammates. bizops: run `bizops-context` first. visual-studio: intent or NO_IMAGE before drawing, director lines before render, two review rounds max. post-media: never fake UI, motion budget. ui-ux-pro-max: start with `--design-system`. CLAUDE.md: always use wrapper scripts, skip skills for topics Claude knows, skill evaluation criteria.
 - The 5 lint-pointer skills' judgment bullets (module boundaries, waterfalls, FlashList, composables): advice, needs profiling or taste.
+
+Note: frontend-design was deleted by the forced-load re-run (scorecard, eval2). Its validator stays as `scripts/validate-frontend.py` because the ui-ux-pro-max rows (emoji, cursor, hover) use it as a proxy.
