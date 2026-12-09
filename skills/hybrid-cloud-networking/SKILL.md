@@ -59,7 +59,6 @@ resource "aws_vpn_connection" "main" {
 - Lower latency, consistent bandwidth
 - More expensive, setup time required
 
-**Reference:** See `references/direct-connect.md`
 
 ### Azure Connectivity
 
@@ -230,10 +229,7 @@ az network vpn-connection show-device-config-script
 5. **Use Direct Connect** for high bandwidth
 6. **Implement caching** to reduce traffic
 
-## Reference Files
 
-- `references/vpn-setup.md` - VPN configuration guide
-- `references/direct-connect.md` - Direct Connect setup
 
 ## Related Skills
 

@@ -370,7 +370,6 @@ To add a new documentation file:
 
 1. **Create Template**
 
-   - Add `assets/newdoc.md.j2`
    - Define structure and content
 
 2. **Update Script**

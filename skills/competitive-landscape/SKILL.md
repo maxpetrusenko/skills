@@ -499,17 +499,10 @@ If "no" to any, it's not a sustainable advantage.
 - Major strategy reassessment
 - Market trends analysis
 
-## Additional Resources
 
-### Reference Files
 
-- **`references/frameworks-deep-dive.md`** - Detailed application of each framework with worksheets
-- **`references/intel-sources.md`** - Comprehensive list of competitive intelligence sources
 
-### Example Files
 
-- **`examples/competitor-analysis.md`** - Complete competitive analysis for a SaaS startup
-- **`examples/positioning-workshop.md`** - Step-by-step positioning development process
 
 ## Quick Start
 

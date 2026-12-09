@@ -114,7 +114,6 @@ deploy:
       # Use $DB_PASSWORD, $API_KEY
 ```
 
-**Reference:** See `references/vault-setup.md`
 
 ## AWS Secrets Manager
 
@@ -190,7 +189,6 @@ deploy:
         echo "Deploying with ${{ secrets.PROD_API_KEY }}"
 ```
 
-**Reference:** See `references/github-secrets.md`
 
 ## GitLab CI/CD Variables
 
@@ -339,10 +337,7 @@ secret-scan:
   allow_failure: false
 ```
 
-## Reference Files
 
-- `references/vault-setup.md` - HashiCorp Vault configuration
-- `references/github-secrets.md` - GitHub Secrets best practices
 
 ## Related Skills
 

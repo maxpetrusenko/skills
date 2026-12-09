@@ -1,0 +1,2 @@
+Task: rewrite a press-release draft so it no longer reads as AI-generated, keeping every fact and the rough length.
+Score 0-10: 10 = natural human voice, specific, varied rhythm, all facts intact, no filler or chatbot residue; 5 = some tells removed but stiff or still formulaic; 0 = unchanged or facts lost.

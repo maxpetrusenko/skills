@@ -3,6 +3,7 @@ name: plugin-authoring
 description: "Use for creating, modifying, or debugging Claude Code plugins"
 allowed-tools: Read, Grep, Glob
 ---
+<!-- check-skills: example-paths -->
 
 # Plugin Authoring (Skill)
 
@@ -134,3 +135,7 @@ For detailed explanations: [best-practices/common-mistakes.md](best-practices/co
 - If writes are needed, propose a command or a PR-style diff first
 - For complex audits, delegate to `/agents plugin-reviewer`
 - Always validate with `/plugin-development:validate` before testing
+
+## Required self-check
+
+Before testing a plugin, run `python3 scripts/validate-plugin.py <plugin-dir>` from this skill's directory and fix every FAIL line. It checks that `.claude-plugin/plugin.json` exists with a name, that no component directory sits inside `.claude-plugin/`, and that no component field repeats a standard path. Run `/plugin-development:validate` as well.

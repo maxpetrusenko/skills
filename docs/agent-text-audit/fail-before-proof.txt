@@ -1,0 +1,15 @@
+=== OLD scripts (HEAD 99dc254 / old check-skills): expect failures in the new test classes ===
+FAIL: test_example_marker_skips_path_rule (tests.test_validators.CheckSkillsReview.test_example_marker_skips_path_rule)
+FAIL: test_hash_comment_in_allowed_tools_fails (tests.test_validators.CheckSkillsReview.test_hash_comment_in_allowed_tools_fails)
+FAIL: test_nested_skill_frontmatter_is_checked (tests.test_validators.CheckSkillsReview.test_nested_skill_frontmatter_is_checked)
+FAIL: test_nested_symlink_fails (tests.test_validators.CheckSkillsReview.test_nested_symlink_fails)
+FAIL: test_retained_dir_still_gets_credential_check (tests.test_validators.CheckSkillsReview.test_retained_dir_still_gets_credential_check)
+FAIL: test_dark_page_via_css_variable_fails_light_theme (tests.test_validators.ValidatorsReview.test_dark_page_via_css_variable_fails_light_theme)
+FAIL: test_font_variable_resolving_to_system_font_fails (tests.test_validators.ValidatorsReview.test_font_variable_resolving_to_system_font_fails)
+FAIL: test_plain_white_via_rgb_or_variable_fails (tests.test_validators.ValidatorsReview.test_plain_white_via_rgb_or_variable_fails)
+FAIL: test_url_fragment_and_prose_hex_are_not_colors (tests.test_validators.ValidatorsReview.test_url_fragment_and_prose_hex_are_not_colors)
+Ran 16 tests in 0.714s
+FAILED (failures=9)
+FAIL: test_smoke_load_removes_its_tmpdir_even_on_error (tests.test_validators.SmokeParsing.test_smoke_load_removes_its_tmpdir_even_on_error)
+Ran 3 tests in 1.836s
+FAILED (failures=1)

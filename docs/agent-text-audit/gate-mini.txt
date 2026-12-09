@@ -1,0 +1,5 @@
+Gate on the mini (branch HEAD 84f5cd2, ~/agent-text-audit/skills/repo, nice):
+check-skills.py: 0 problem(s)
+python3 -W error::ResourceWarning -m unittest discover -s tests: Ran 45 tests in 20.669s, OK
+smoke-load temp dirs left in tmp after the test run: 0
+Docs-only commits after 84f5cd2 change no file the gate reads.

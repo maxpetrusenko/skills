@@ -1,0 +1,1 @@
+{"id": "q6771", "judge_last_line": 9, "raw": "ly but are somewhat implicit. The comments explain the math, but the max values themselves aren't self-evident.\n- The value-positioning logic (inside vs. outside) is clever, though adds a hair of complexity.\n\nThese are truly marginal. The piece executes the assignment with clarity and restraint.\n\n9\n"}

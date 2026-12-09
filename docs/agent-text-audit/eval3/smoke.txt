@@ -1,0 +1,5 @@
+478/480 skills listed
+humanizer: not-called
+FAIL not listed in init: m15-anti-pattern
+FAIL not listed in init: next-best-practices
+FAIL humanizer: Skill tool outcome not-called

@@ -1,0 +1,11 @@
+## PASS (current tree)
+0 problem(s)
+rc=0
+
+## FAIL (deliberate violations: dup body, missing description, missing SKILL.md, dangling link)
+FAIL bizops: referenced path missing: references/gone.md
+FAIL nodesc: frontmatter missing description
+FAIL nofile: no SKILL.md
+FAIL dup ~ humanizer: bodies 1.00 similar
+4 problem(s)
+rc=1

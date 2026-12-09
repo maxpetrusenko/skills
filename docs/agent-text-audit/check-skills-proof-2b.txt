@@ -1,0 +1,18 @@
+## PASS (current tree)
+0 problem(s)
+rc=0
+
+## FAIL (deliberate violations from commit 6: bad name chars, reserved word, long description, XML tag, symlink)
+FAIL Bad_Name: name must be lowercase letters, digits, hyphens, max 64 chars
+FAIL claude-x: name contains a reserved word (anthropic, claude)
+FAIL linkskill: symlink in skills/ (/nonexistent); vendor the files instead
+FAIL longd: description over 1024 chars (1100)
+FAIL xmld: XML tag in name or description
+5 problem(s)
+rc=1
+
+## FAIL (earlier-added rules: name!=dir, non-executable script, credential-looking file under data/)
+FAIL a: frontmatter name 'wrong' != directory name
+FAIL a: referenced script not executable: scripts/x.sh
+FAIL a: credential-looking file under data/: ../../tools/viol3/a/data/auth_token.json
+3 problem(s)

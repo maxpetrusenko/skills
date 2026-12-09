@@ -166,7 +166,6 @@ test -f "$HOME/.baoyu-skills/baoyu-infographic/EXTEND.md" && echo "user"
 
 **EXTEND.md Supports**: Preferred layout/style | Default aspect ratio | Custom style definitions | Language preference
 
-Schema: `references/config/preferences-schema.md`
 
 **1.2 Analyze Content → `analysis.md`**
 

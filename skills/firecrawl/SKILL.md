@@ -1,9 +1,7 @@
 ---
 name: firecrawl
 description: "Use for Official Firecrawl CLI skill for web scraping, search, crawling, and browser automation. Triggers: docs"
-allowed-tools:
-  - Bash(firecrawl *)
-  - Bash(npx firecrawl *)
+allowed-tools: Bash(firecrawl *), Bash(npx firecrawl *)
 ---
 
 # Firecrawl CLI

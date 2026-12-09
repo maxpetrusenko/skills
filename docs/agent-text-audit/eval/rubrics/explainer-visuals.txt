@@ -1,0 +1,2 @@
+Task: one phone-sized visual explainer (standalone HTML) for a before/after change with two metrics.
+Score 0-10: 10 = the change is visible before reading any label, one concept, each number shown once at its mark, light theme, real typeface, concise declarative headline, no decorative noise; 5 = correct but reads like a formatted summary; 0 = wrong facts or unusable.

@@ -1,0 +1,2 @@
+Task: a single-file landing page for a ceramics studio with hero, three class cards, signup form.
+Score 0-10: 10 = distinctive, intentional aesthetic with a clear point of view, characterful type pairing, cohesive palette, atmosphere, purposeful motion, working form markup; 5 = tidy but generic template look; 0 = broken or empty.

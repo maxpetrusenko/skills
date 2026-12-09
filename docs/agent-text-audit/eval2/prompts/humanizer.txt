@@ -1,0 +1,1 @@
+Rewrite draft.md in place so it reads like a person wrote it. Remove the signs of AI-generated writing, keep every fact (names, numbers, dates, places), and keep the length roughly the same. Edit the file; do not create other files. Use the humanizer skill.

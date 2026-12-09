@@ -78,7 +78,6 @@ Most agents just wait. This one anticipates your needs — and gets better at it
 2. Your agent detects `ONBOARDING.md` and offers to get to know you
 3. Answer questions (all at once, or drip over time)
 4. Agent auto-populates USER.md and SOUL.md from your answers
-5. Run security audit: `./scripts/security-audit.sh`
 
 ---
 

@@ -1,0 +1,1 @@
+Build a single-file landing page index.html (inline CSS and JS, no build step) for Tidewater Clay, a small ceramics studio: hero, three class cards (Wheel Basics, Hand-building, Glaze Lab), and an email signup form. Write only index.html.
