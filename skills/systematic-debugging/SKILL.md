@@ -96,10 +96,10 @@ You MUST complete each phase before proceeding to the next.
    echo "=== Env vars in build script: ==="
    env | grep IDENTITY || echo "IDENTITY not in environment"
 
-   # Layer 3: Signing script
-   echo "=== Keychain state: ==="
-   security list-keychains
-   security find-identity -v
+   # Layer 3: Auth & signing inputs (agents never invoke `security` keychain commands; check Doppler/auth status instead)
+   echo "=== Auth / Doppler state: ==="
+   auth status 2>/dev/null || true
+   doppler secrets --only-names 2>/dev/null || true
 
    # Layer 4: Actual signing
    codesign --sign "$IDENTITY" --verbose=4 "$APP"
