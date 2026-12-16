@@ -1,0 +1,4 @@
+{"ts":"2026-05-01T16:56:01.666Z","cmd":"status","args":"","origin":"about:blank","durationMs":2,"status":"ok","hasCookies":false,"mode":"launched"}
+{"ts":"2026-05-01T16:56:14.637Z","cmd":"goto","args":"http://127.0.0.1:48128/?gstack-fixed=1","origin":"http://127.0.0.1:48128/?gstack-fixed=1","durationMs":278,"status":"ok","hasCookies":false,"mode":"launched"}
+{"ts":"2026-05-01T16:56:14.840Z","cmd":"js","args":"JSON.stringify({title:document.title, h1:document.querySelector('h1')?.textContent, frame:!!document.querySelector('[data-scrub-frame]')})","origin":"http://127.0.0.1:48128/?gstack-fixed=1","durationMs":7,"status":"ok","hasCookies":false,"mode":"launched"}
+{"ts":"2026-05-01T16:56:14.879Z","cmd":"console","args":"--errors","origin":"http://127.0.0.1:48128/?gstack-fixed=1","durationMs":0,"status":"ok","hasCookies":false,"mode":"launched"}

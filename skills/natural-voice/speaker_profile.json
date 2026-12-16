@@ -1,0 +1,109 @@
+{
+ "clips": {
+  "B_freetalk": {
+   "kind": "natural",
+   "seconds": 11.8,
+   "words": 39,
+   "wpm_overall": 198,
+   "wpm_speaking": 205,
+   "pauses": 3,
+   "pitch": {
+    "median_hz": 107,
+    "p10_hz": 92,
+    "p90_hz": 149
+   }
+  },
+  "D_memo": {
+   "kind": "natural",
+   "seconds": 12.4,
+   "words": 31,
+   "wpm_overall": 150,
+   "wpm_speaking": 174,
+   "pauses": 5,
+   "pitch": {
+    "median_hz": 93,
+    "p10_hz": 81,
+    "p90_hz": 117
+   }
+  },
+  "C_script1": {
+   "kind": "read",
+   "seconds": 15.2,
+   "words": 36,
+   "wpm_overall": 142,
+   "wpm_speaking": 155,
+   "pauses": 5,
+   "pitch": {
+    "median_hz": 96,
+    "p10_hz": 82,
+    "p90_hz": 120
+   }
+  },
+  "A_script2": {
+   "kind": "read",
+   "seconds": 13.3,
+   "words": 29,
+   "wpm_overall": 131,
+   "wpm_speaking": 143,
+   "pauses": 6,
+   "pitch": {
+    "median_hz": 95,
+    "p10_hz": 85,
+    "p90_hz": 117
+   }
+  },
+  "E1_energetic": {
+   "kind": "read",
+   "seconds": 6.1,
+   "words": 21,
+   "wpm_overall": 206,
+   "wpm_speaking": 262,
+   "pauses": 3,
+   "pitch": {
+    "median_hz": 114,
+    "p10_hz": 92,
+    "p90_hz": 315
+   }
+  }
+ },
+ "sample_seconds": {
+  "natural": 24.2,
+  "read": 34.7
+ },
+ "note": "rough when natural seconds < 60: treat as starting points to tune by listening",
+ "natural": {
+  "clip_wpm_range": [
+   150,
+   198
+  ],
+  "wpm_overall": 173,
+  "pauses": {
+   "n": 8,
+   "per_minute": 19.8,
+   "median_s": 0.21,
+   "p10_s": 0.1,
+   "p90_s": 0.46,
+   "short_lt_0_25": 5,
+   "mid_0_25_to_0_5": 3,
+   "long_ge_0_5": 0
+  }
+ },
+ "read": {
+  "clip_wpm_range": [
+   131,
+   206
+  ],
+  "wpm_overall": 149,
+  "pauses": {
+   "n": 14,
+   "per_minute": 24.2,
+   "median_s": 0.24,
+   "p10_s": 0.12,
+   "p90_s": 0.44,
+   "short_lt_0_25": 9,
+   "mid_0_25_to_0_5": 4,
+   "long_ge_0_5": 1
+  }
+ },
+ "fillers_and_repeats_per_minute_natural": 2.5
+}

@@ -1,0 +1,9 @@
+{
+  "name": "browser-interaction-qa",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "puppeteer-core": "^25.16.0",
+    "rrweb": "^2.0.0-alpha.4"
+  }
+}

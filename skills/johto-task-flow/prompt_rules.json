@@ -1,0 +1,12 @@
+{
+  "about": "Slot prompt rules. Used by ~/.claude/hooks/johto_check.py prompt --action <seeded action>; copied into uniclaw playbooks.json slots.<slot>.prompt_rules and read by johto_task_play.prompt_lint. Sources: actions.md (Understand / Assess and Operate sections). Heuristic; override with --allow-slot-miss only when Max says so.",
+  "assess": {
+    "ban_verbs": "\\b(stand(ing)? (it|this|that|\\w+) up|stand up|spin(ning)? (it |this |that )?up|deploy(ing)?|operat(e|ing)|hammer(ing)?|(load|stress|soak)[- ]?test(ing)?|run(ning)? (it|this|that) (like|as) (the )?real|like the real (thing|deal)|production[- ]like|set (it|this|that) up|bring (it|this) up|bring up)\\b",
+    "question": "\\?|\\b(why|what|how|whether|which|will|would|does|is it|are we|can we trust|check|assess|review|explain|understand|walk me|need to know|want to know|tell me|figure out|trace|find out|look into|dig into|dig in|identify|investigate|evaluate|audit|replay|replicat\\w+|recommend)\\b",
+    "max_scale": 1000,
+    "scale_ignore_before": "(#|\\bpr\\s|\\bissue\\s|\\bpull request\\s|\\bpull/|\\bv\\.?)$"
+  },
+  "operate": {
+    "symptom": "\\b(fail(s|ed|ing|ure|ures)?|error(s)?|broken|break(s|ing)?|stuck|slow(er|ly)?|lost|lose|losing|missing|crash(es|ed|ing)?|dies|down|timeouts?|timed out|won'?t|doesn'?t|don'?t|didn'?t|isn'?t|aren'?t|wasn'?t|not (working|work|start|booting|syncing|loading)|stop(s|ped)?|keeps?|dropp?(ed|ing|s)?|twice|duplicate[sd]?|wrong|blank|can'?t|cannot|junk|never|intermittent(ly)?|false|unavailable|noticeabl\\w+|sometimes|spam(s|med)?|inconsistent|mismatch\\w*|leak(s|ing)?|exposed|denied|rejected|retr(y|ies)|conflicts?|gone|disappear\\w*|still|hang(s|ing)?|frozen|freeze[sd]?|unreachable|bad|issues?|problems?|trouble|flaky|unnecessary|filling|full|attempt\\w*)\\b"
+  }
+}

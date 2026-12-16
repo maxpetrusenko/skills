@@ -1,0 +1,62 @@
+{
+  "runner": "playwright",
+  "profile": "careful",
+  "mode": "compose",
+  "target": "txt-area",
+  "seed": 42,
+  "status": "ok",
+  "planned": {
+    "planned_wpm": 50.49,
+    "text_sha1": "085a432cceb5f54dde83838804a10e1b38dd5ea5",
+    "effective_wpm": 37.6,
+    "planned_duration_ms": 94153.05,
+    "iki_mean_ms": 237.69,
+    "iki_sd_ms": 116.9,
+    "chars": 295,
+    "backspaces": 2,
+    "errors_injected": 2,
+    "corrections": 2,
+    "kspc": 1.014,
+    "pauses": {
+      "think": 3,
+      "sentence": 3,
+      "word": 52,
+      "paragraph": 4
+    }
+  },
+  "measured": {
+    "wall_s": 99.688,
+    "achieved_wpm": 35.51,
+    "iki_mean_ms": 262.37,
+    "iki_sd_ms": 140.7,
+    "iki_p95_ms": 651.5,
+    "sched_vs_actual_ms": 5535.4,
+    "steps": 601,
+    "steps_per_s": 6.03
+  },
+  "page": {
+    "events": 1495,
+    "keydown": 302,
+    "keyup": 302,
+    "keypress": 293,
+    "beforeinput": 299,
+    "input": 299,
+    "paste": 0,
+    "isTrusted_true": 1495,
+    "isTrusted_false": 0,
+    "paste_events": 0,
+    "final_text": "The workshop list still needs a sorted view by signup date, and the door volunteer wants a printed copy.\nWeek two added five new people and five payment updates, so the import has to match on email before it creates anything.\n\nBoth totals have to agree with the CSV before I hand the file over.\n",
+    "exact_match": true,
+    "levenshtein": 0,
+    "value_len": 295
+  },
+  "artifacts": {
+    "screenshot": "/Users/maxpetrusenko/.hermes/skills/software-development/browser-interaction-qa/bench/results/playwright__careful__compose.png",
+    "trace": "/Users/maxpetrusenko/.hermes/skills/software-development/browser-interaction-qa/bench/traces/playwright__careful__compose.zip",
+    "events_json": "/Users/maxpetrusenko/.hermes/skills/software-development/browser-interaction-qa/bench/traces/playwright__careful__compose.events.json"
+  },
+  "notes": [
+    "synthetic local benchmark session",
+    "4 character(s) outside the US layout were inserted with insert_text and produced no keydown: '\\n'"
+  ]
+}

@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Browser Interaction QA</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.45 system-ui, sans-serif; color: #172033; background: #eef2f7; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(960px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 48px; }
+    h1, h2 { line-height: 1.15; }
+    h1 { margin: 0 0 8px; }
+    h2 { margin: 28px 0 10px; font-size: 1.15rem; }
+    p { max-width: 72ch; }
+    .panel { padding: 18px; border: 1px solid #ccd5e1; border-radius: 10px; background: #fff; box-shadow: 0 2px 8px #24344d12; }
+    .fields { display: grid; gap: 12px; }
+    label { display: grid; gap: 5px; font-weight: 650; }
+    input, textarea { width: 100%; padding: 9px 10px; border: 1px solid #aebbd0; border-radius: 6px; color: inherit; background: #fff; font: inherit; }
+    textarea { resize: vertical; }
+    input:focus, textarea:focus, [contenteditable="true"]:focus { outline: 3px solid #9bc2ff; outline-offset: 1px; border-color: #3979d0; }
+    [contenteditable="true"] { min-height: 92px; padding: 10px; border: 1px solid #aebbd0; border-radius: 6px; background: #fff; }
+    #ac-wrap { position: relative; }
+    #ac-list { position: absolute; z-index: 2; width: 100%; margin: 3px 0 0; padding: 0; border: 1px solid #aebbd0; border-radius: 6px; background: #fff; list-style: none; box-shadow: 0 4px 12px #24344d22; }
+    #ac-list:empty { display: none; }
+    #ac-list li { padding: 7px 10px; cursor: pointer; }
+    #ac-list li:hover { background: #eaf2ff; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+    .stats { position: sticky; top: 10px; z-index: 3; margin: 18px 0; padding: 10px 12px; border: 1px solid #b9cce8; border-radius: 8px; background: #edf5ff; font-size: .9rem; }
+    #last-event { white-space: nowrap; }
+    #doc { min-height: 6000px; margin-top: 28px; padding: 20px; border: 1px solid #ccd5e1; border-radius: 10px; background: #fff; }
+    #doc p { max-width: 68ch; margin: 0 0 24px; }
+    a { color: #125cb8; }
+    @media (max-width: 620px) { .form-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Browser interaction QA</h1>
+    <p>Local test surface for keyboard, input, pointer, navigation, and scroll behaviour.</p>
+
+    <div class="stats" id="stats" aria-live="polite">
+      Recorded events: <strong id="event-count">0</strong>
+      <span aria-hidden="true"> · </span>
+      Last event: <code id="last-event">none</code>
+    </div>
+
+    <section class="panel" aria-labelledby="fields-heading">
+      <h2 id="fields-heading">Input fixtures</h2>
+      <div class="fields">
+        <label for="txt-plain">Plain input
+          <input id="txt-plain" type="text" autocomplete="off">
+        </label>
+
+        <label for="txt-area">Textarea
+          <textarea id="txt-area" rows="10"></textarea>
+        </label>
+
+        <label for="txt-rich">Contenteditable
+          <div id="txt-rich" contenteditable="true" role="textbox" aria-multiline="true"></div>
+        </label>
+
+        <label for="txt-react">React-controlled input
+          <div id="react-mount"><input id="txt-react" type="text" autocomplete="off"></div>
+        </label>
+
+        <div id="ac-wrap">
+          <label for="txt-autocomplete">Autocomplete input
+            <input id="txt-autocomplete" type="text" autocomplete="off" aria-controls="ac-list">
+          </label>
+          <ul id="ac-list" role="listbox"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="form-heading">
+      <h2 id="form-heading">Long form</h2>
+      <form id="form-long">
+        <div class="form-grid">
+          <label for="f1">Field 1<input id="f1" type="text"></label>
+          <label for="f2">Field 2<input id="f2" type="text"></label>
+          <label for="f3">Field 3<input id="f3" type="text"></label>
+          <label for="f4">Field 4<input id="f4" type="text"></label>
+          <label for="f5">Field 5<input id="f5" type="text"></label>
+          <label for="f6">Field 6<input id="f6" type="text"></label>
+          <label for="f7">Field 7<input id="f7" type="text"></label>
+          <label for="f8">Field 8<input id="f8" type="text"></label>
+          <label for="f9">Field 9<input id="f9" type="text"></label>
+          <label for="f10">Field 10<input id="f10" type="text"></label>
+        </div>
+      </form>
+    </section>
+
+    <p><a id="link-page2" href="/page2.html">Open page 2</a></p>
+
+    <section id="doc" aria-labelledby="doc-heading">
+      <h2 id="doc-heading">Scrollable document</h2>
+      <p>Paragraph one: this document is intentionally long enough to exercise realistic wheel and scroll sequences. The prose is ordinary page content, so a runner can measure movement through a document rather than an empty spacer.</p>
+      <p>Paragraph two: a useful interaction test keeps the browser responsive while the pointer moves, the viewport changes, and a field retains focus. These paragraphs provide stable landmarks for that work.</p>
+      <p>Paragraph three: teams can use this local page to compare input event ordering across tools. The recorder observes events without changing their default browser behaviour.</p>
+      <p>Paragraph four: scrolling is part of normal web use. The document therefore has meaningful text, headings, and enough vertical space to require several viewport movements.</p>
+      <p>Paragraph five: keyboard sessions may pause at word boundaries, move through a form, or return to a previous control. Each fixture above remains available during those transitions.</p>
+      <p>Paragraph six: contenteditable is included because rich text surfaces often expose different input and beforeinput details from a normal textarea.</p>
+      <p>Paragraph seven: the autocomplete fixture presents a short static vocabulary. Prefix filtering keeps the list deterministic and makes selection easy to inspect.</p>
+      <p>Paragraph eight: the React fixture is a real controlled input. Its displayed value comes from component state and its change handler updates that state.</p>
+      <p>Paragraph nine: long pages reveal accidental focus changes, scroll jumps, and handlers that interfere with default browser actions.</p>
+      <p>Paragraph ten: all measurements remain local to this test app. No network resource is required at runtime after the page has been served.</p>
+      <p>Paragraph eleven: event timing is relative to the latest reset, which makes short, repeatable probes straightforward for both humans and automation.</p>
+      <p>Paragraph twelve: the final paragraphs are intentionally calm and repetitive. Their purpose is to keep the page tall and readable while the runner reaches the lower regions.</p>
+      <p>Paragraph thirteen: a stable fixture is more useful than a visually complicated one. The controls above are deliberately small, labelled, and easy to identify.</p>
+      <p>Paragraph fourteen: use the visible statistics block as a quick sanity check while interacting with the page. It shows the number of captured events and the latest event type.</p>
+      <p>Paragraph fifteen: scroll farther to verify that the document continues below the initial controls. The browser should preserve its normal scrolling and selection behaviour.</p>
+      <p>Paragraph sixteen: this local test surface is designed for repeatable browser QA. Reset it before a focused probe, then inspect the snapshot after the action.</p>
+      <p>Paragraph seventeen: ordinary text also gives assistive technology and visual QA a meaningful page to inspect. Nothing depends on a third-party service.</p>
+      <p>Paragraph eighteen: the page ends after enough content to make a full document traversal observable. Return to the top with the browser's normal controls when finished.</p>
+    </section>
+  </main>
+
+  <script src="/vendor/react-umd.js"></script>
+  <script src="/vendor/react-dom-umd.js"></script>
+  <script>
+    (() => {
+      const fieldIds = ["txt-plain", "txt-area", "txt-rich", "txt-react", "txt-autocomplete", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10"];
+      let t0 = performance.now();
+      let lastMouseAt = -Infinity;
+      let lastScrollY = window.scrollY;
+      window.__events = [];
+      window.__typeProbeOk = true;
+
+      function targetLabel(target) {
+        if (!target) return "document";
+        if (target.id) return target.id;
+        if (target.tagName) return target.tagName.toLowerCase();
+        return "document";
+      }
+
+      function valueOf(target) {
+        if (!target) return "";
+        if (target.isContentEditable) return target.innerText || "";
+        return typeof target.value === "string" ? target.value : "";
+      }
+
+      function isInputishTarget(target) {
+        return Boolean(target && (target.isContentEditable || typeof target.value === "string"));
+      }
+
+      function finiteNumber(value, fallback = 0) {
+        return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+      }
+
+      function updateStats(record) {
+        const count = document.getElementById("event-count");
+        const last = document.getElementById("last-event");
+        if (count) count.textContent = String(window.__events.length);
+        if (last) last.textContent = record ? `${record.type} @ ${record.target}` : "none";
+      }
+
+      function record(event) {
+        const now = performance.now();
+        if (event.type === "mousemove" && now - lastMouseAt < 16) return;
+        if (event.type === "mousemove") lastMouseAt = now;
+        let data = typeof event.data === "string" ? event.data : "";
+        if (event.type === "paste" && !data && event.clipboardData) {
+          try { data = event.clipboardData.getData("text"); } catch (_) { data = ""; }
+        }
+        let dy = event.type === "wheel" ? finiteNumber(event.deltaY) : 0;
+        if (event.type === "scroll") {
+          dy = finiteNumber(window.scrollY) - lastScrollY;
+          lastScrollY = finiteNumber(window.scrollY);
+        }
+        const record = {
+          t: now - t0,
+          type: event.type,
+          key: typeof event.key === "string" ? event.key : "",
+          data,
+          target: targetLabel(event.target),
+          isTrusted: event.isTrusted,
+          value: isInputishTarget(event.target) ? valueOf(event.target).slice(0, 20000) : null,
+          x: finiteNumber(event.clientX),
+          y: finiteNumber(event.clientY),
+          dy
+        };
+        window.__events.push(record);
+        updateStats(record);
+      }
+
+      ["keydown", "keyup", "keypress", "beforeinput", "input", "paste", "click", "mousemove", "wheel", "scroll"].forEach((type) => {
+        document.addEventListener(type, record, true);
+      });
+
+      function resetField(field) {
+        if (!field) return;
+        if (field.isContentEditable) field.textContent = "";
+        else field.value = "";
+      }
+
+      window.__reset = () => {
+        window.__events.length = 0;
+        t0 = performance.now();
+        lastMouseAt = -Infinity;
+        lastScrollY = window.scrollY;
+        fieldIds.forEach((id) => resetField(document.getElementById(id)));
+        if (typeof window.__resetReact === "function") window.__resetReact();
+        const list = document.getElementById("ac-list");
+        if (list) list.replaceChildren();
+        updateStats(null);
+      };
+
+      window.__snapshot = () => {
+        const values = {};
+        fieldIds.forEach((id) => { values[id] = valueOf(document.getElementById(id)); });
+        return { events: window.__events.map((event) => ({ ...event })), t0, values };
+      };
+
+      window.__setTarget = (id) => {
+        const field = document.getElementById(id);
+        if (field && typeof field.focus === "function") field.focus();
+        return field || null;
+      };
+    })();
+
+    (() => {
+      const ReactInput = () => {
+        const [value, setValue] = React.useState("");
+        const [, setRenderTick] = React.useState(0);
+        window.__resetReact = () => {
+          setValue("");
+          setRenderTick((tick) => tick + 1);
+        };
+        window.__reactNudge = () => setRenderTick((tick) => tick + 1);
+        return React.createElement("input", {
+          id: "txt-react",
+          type: "text",
+          value,
+          onChange: (event) => setValue(event.target.value),
+          autoComplete: "off"
+        });
+      };
+      const reactRoot = ReactDOM.createRoot(document.getElementById("react-mount"));
+      if (typeof ReactDOM.flushSync === "function") {
+        ReactDOM.flushSync(() => reactRoot.render(React.createElement(ReactInput)));
+      } else {
+        reactRoot.render(React.createElement(ReactInput));
+      }
+    })();
+
+    (() => {
+      const input = document.getElementById("txt-autocomplete");
+      const list = document.getElementById("ac-list");
+      const suggestions = ["apple", "apricot", "banana", "blueberry", "cherry", "coconut", "grape", "lemon", "mango", "orange", "peach", "pear", "pineapple", "strawberry", "watermelon"];
+
+      function renderSuggestions(value) {
+        const prefix = value.trim().toLowerCase();
+        list.replaceChildren();
+        if (!prefix) return;
+        suggestions.filter((item) => item.startsWith(prefix)).forEach((item) => {
+          const li = document.createElement("li");
+          li.dataset.value = item;
+          li.textContent = item;
+          li.setAttribute("role", "option");
+          li.addEventListener("click", () => {
+            input.value = item;
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            input.focus();
+          });
+          list.appendChild(li);
+        });
+      }
+
+      input.addEventListener("input", () => renderSuggestions(input.value));
+    })();
+  </script>
+</body>
+</html>

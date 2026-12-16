@@ -1,0 +1,109 @@
+---
+name: johto-task-flow
+description: Step-by-step Johto run index — from task pick through submit. One path, 10 steps, all gates named. Use at the start of every Johto run.
+---
+
+# Johto Task Flow
+
+Gate markers on uniclaw: `~/.agent-fleet/state/johto-checks/<id>.<stage>.ok` (written by `johto_check.py` on pro via ssh).
+Override: `JOHTO_GATE_OFF=1` on uniclaw skips pick/prompt gate only.
+
+## 10 Steps
+
+**1 pick** — choose task from Prompt Bank (Notion 41a272b5-6797-816f-a3c4-e4e617b7d360) or draft new.
+→ skill: johto-lane-driver § Prompt Bank; `johto_check.py pick <task-id>` on pro → `<task-id>.pick.ok`.
+→ read `actions.md` (this folder) for the task's SEEDED action (Understand / Assess, Operate, Modify, Create) before choosing or drafting anything. Its must / must-not, runtime use, diff scope, follow-up shapes and the 10 accepted prompts decide whether a candidate fits the slot. Seeded Action Match is a hard stop: a prompt that reads as another action is sent back.
+
+**2 prompt** — write execute-style opening prompt; check before any lane.
+→ re-read the seeded action's section in `actions.md` first.
+→ `johto_check.py prompt <task-id> --text-file /tmp/prompt.txt --action "<seeded action>"` on pro → `<task-id>.prompt.ok`. `johto_check.py slot <task-id> --text-file F --action "<seeded action>"` runs only the slot rules (no marker).
+→ needs: goal bullets, 2 must-not lines, no "can you / please / just", >=20 words.
+→ slot rules (prompt_rules.json, same rules in uniclaw playbooks.json): Understand / Assess refused on stand up / deploy / operate / hammer / run it like the real thing, no question, or a scale number > 1000; Operate refused when it names no symptom. `--allow-slot-miss` only when Max says so.
+→ AutoQC on the typed prompt BEFORE opening a lane, ONLY when Max says so. Seeded Action Match = hard stop. Never trust a stale AutoQC panel: re-run it on the exact text now in the field and read the fresh result.
+→ LLM policy: the LLM gives fact bullets only for the prompt, goal, decision points and difficulty. Max words them.
+
+**3 probe** — high confidence → Fable direct; unsure → Opus 5.5 xhigh, 12-min early stop.
+→ NEVER carry Opus into Fable: start fresh Fable lane, reuse facts only.
+→ confidence in `research/<task>/confidence.txt`; `johto_model_router.py` enforces model.
+
+**4 lane** — Fable 5.2 High, host-creds login, one lane at a time.
+→ skill: johto-lane-driver § Lane login; `johto-lane-open <task> <repo-url>` on uniclaw.
+→ gate: checks `pick.ok` + `prompt.ok`; hook: `johto_lane_login_guard.py`.
+
+**5 follow-ups** — symptom corrections only (seen going wrong), plan 5, need >=3 counted, >=45 Claude min.
+→ `johto_check.py followup <run> --text-file /tmp/msg.txt` before each send.
+→ `johto-followup-check` inside uniclaw typing lock refuses request-style text.
+
+**6 collect** — right after /exit; docker stop (not rm); `prework.py collect`.
+→ `johto_collect_guard.py` (pro PreToolUse Bash) blocks /exit without collect.
+→ set marker: `touch ~/.agent-fleet/state/johto-checks/<lane>.collected` on uniclaw after collect.
+
+**7 draft** — Notion Values first; Author → unslop → golden review; log version + skills + WHY.
+→ read the seeded action's section in `actions.md` again: Goal, DPs and follow-ups must stay inside that action (Operate: symptom + running system, config/deploy diff; Understand / Assess: no code changes, no stand-up; Modify: existing code + tests; Create: new feature + tests). LLM = fact bullets only; Max words every field.
+→ skill: human-typing § Author stage. Typing workers NEVER compose or edit text (not even one new line): any changed Value goes back through step 7 first, then guard, Max OK, approve, type; `johto-draft-log append <run> --skills "s1;s2" --unslop yes`.
+→ auto-fills Run "Skills used" multi_select.
+→ Author stage reads golden.md for the field being drafted; cite which example shaped the draft in the V<n> log --why.
+
+**8 approve** — Max OK → `johto_studio_approve.py <run>` on pro → hashes to uniclaw.
+→ skill: human-typing § Studio approval guard; one typist at a time via typing lock.
+
+**9 read-back** — verify fields; check acceptance factors.
+→ `johto_check.py fields <run>` checks word counts, must-not, "still not done:", TS/Steering.
+
+**10 submit** — all checks pass → Studio Submit.
+→ `johto_submit_guard.py` (pro PreToolUse Bash) blocks Submit unless `johto_check.py submit <run>` exits 0.
+
+## Acceptance numbers (n=1774)
+- one-shot 0/141; <30 min: 0.23 vs >=45 min: 0.63 (median 55 min)
+- <3 corrections: 0.16; plan 5 counted corrections
+- Validation Notes: prose, <=120 words (guard cap; 72F V6 107w is the bar) (Max style in golden.md), end with 'still missed:' + the proven problem
+- Goal bullets + 2 must-not lines: 0.55 vs 0.33 (no bullets/must-not)
+- Enterprise TS4: 0/233 — always leave something unfixed
+- TS3: remaining problem + repro steps in FINAL state (reviewer 61qi0zlc); Steering 2 valid with TS3
+- Fable 5.2 High only; never "it got there"
+- Goal must cover the TS3 problem (reviewer 61qi0zlc Review 2): general outcome line + 2 must-nots, never the repro; see golden.md Goal
+
+Notion Values write (Max 11-17): ONLY via `johto-notion-value <run> "<Step>" <file> --skills "human-typing;unslop;golden" --feedback "<Max feedback|none>" --why "<1 line>"`, one call per field, in parallel. Run human-typing Author + unslop + golden.md compress first. The CLI lints (unslop + caps), requires the human-typing and unslop skills for Studio steps, writes Value, verifies a sha256 read-back, and logs V<n> with skills on the Run page. Raw API PATCH or page-update commands on Steps rows are denied by `johto_raw_value_guard.py`. Then `johto_studio_approve.py <run>`.
+
+## Studio field edits (Max 2026-11-17, after a morning of bad retypes) - HARD
+- Field already has text: NEVER select-all. Diff current vs target. Keep correct text; select ONLY the wrong span, read the selection back and confirm it equals the expected wrong span, then type over it. Never insert new text next to old and delete after.
+- Full replace only when the field is empty or Max says redo.
+- Newlines: exactly as in the target (one Enter per line break, no blank lines). Read back raw value incl. newlines.
+- Agent supervises every field: lock + window/page/task id + screenshot before, read-back + screenshot after; any mismatch (dupes, garble, extra lines) = stop and report, no auto retry.
+- New or changed typing code is tested on a local test page first, never first on a live Studio task.
+- Two failed attempts on one task = stop typing, hand Max the exact values per field in chat.
+
+## Decision Points format (Max 2026-11-17) - HARD
+One line per decision, plain words, newline between. No "first/second/third", no numbers, no bullets. Each line: what is decided, then the weak way vs the strong way. <=90 words.
+Accepted example (ZLC, reviewer passed):
+when the window ends: a weak fix just drops alerts during it, a strong one alerts at the end if the check is still down.
+time: weak uses server time, strong uses the check timezone and handles windows past midnight.
+reach: weak only blocks email, strong covers every channel and shows it in the api.
+
+## Span edit index (fix wrong text in a Studio field without retyping it all)
+
+Studio fields are block markdown editors: Cmd+A selects only the current paragraph, so select-all + retype lands in the wrong place. Never Cmd+A.
+
+    johto-span-edit <task_suffix> <window_id> "<field label>" <target_file> [--dry-run]
+
+Flow: plan -> select exact span by index -> verify selection text -> type; verify field after.
+1. `--dry-run` first. Prints each op as `@start (ax N): old=... -> new=...` (word diff of live value vs target file).
+2. Real run applies ops END to START. Per op: set AXSelectedTextRange on the field editor, read the selected text back, require it to equal `old` (Chrome AX offsets and selected text omit paragraph-break newlines; the tool accounts for it). Only then type `new` (human-type mercor-studio 140 WPM, --no-errors, --exact) or press Delete when `new` is empty.
+3. After all ops, re-read the field: must equal target (whitespace-normalized AND same paragraph list). Exit 0 ok | 5 final mismatch | 6 selection check failed (nothing typed for that op; look at the printed want/got, do not retry blindly) | 3 wrong window/field/approval guard.
+4. Holds johto-typing-lock for the whole run. Needs `ax-focus-sel` (built from src/ax-focus.swift; the old `ax-focus` binary has no `seltext`) and `human_type.py --exact` (verbatim, no trailing Enter).
+5. Typing a fragment WITHOUT `--exact` appends "\n" and splits the paragraph. Always use johto-span-edit (or --exact) for partial edits.
+
+## High-Level Task Goal format (Max 2026-11-17, AutoQC 72F) - HARD
+First sentence = the checkable end state (what must exist when done), never a restatement of the opening prompt. Then bullets: outcomes + "must not" lines. <=100 words. Do not name the specific misses you will grade. When changing an existing Goal, edit the first sentence only (span edit), keep bullets.
+Example (72F):
+a final report on linkding under 40 users syncing on the same cron minutes, every failure mode with a measured number and the code behind it.
+* each failure mode reported with a number: error rate, item count, or timing gap
+* must not call it done while a known failure is left out of the final report
+
+## Enforcement (hooks and CLIs; what each blocks)
+- johto_steps_values_guard (Stop hook + lint in unslop()): template/empty Values, dashes, curly quotes, AI tells, word caps, DP numbering, labeled turn lines, Difficulty "file: reason" lists, NfR label-colons and semicolon lists.
+- johto_studio_approve.py: excludes failing fields from the approved-hash file, including a Goal whose first sentence shares 50% or more content words with the Opening Prompt. johto-typing-lock refuses Studio text not in that file.
+- johto_raw_value_guard: blocks raw Notion Value writes that bypass johto-notion-value.
+- johto-notion-value: the only way to write a Steps Value; lints, requires skills, refuses a Goal that restates the prompt, verifies read-back hash, logs the draft version.
+- johto_studio_readback_guard + johto-studio-verify: after typing, the Studio field must read back equal to the approved Value.
+- johto-span-edit: fixes a wrong span in a Studio field; never retype or select-all a whole field.

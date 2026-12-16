@@ -1,0 +1,16 @@
+You are reviewing one X post before it publishes. Be ruthless and specific, no preamble.
+
+The post:
+"<POST TEXT>"
+
+Context: <who Max is, what he posts about, the accounts he benchmarks against, and the facts/evidence behind this post. Note the visual if there is one: <shape, labels, numbers>.
+
+Answer in this exact shape:
+1. Does it hold a real view, or is it a summary with a verdict bolted on? Quote the weakest phrase.
+2. First line test: would someone stop scrolling? Why or why not.
+3. Is the closing falsifier/hedge earning its place or weakening the post?
+4. Do all numbers share one baseline, and is the baseline named? Flag any mixed comparison.
+5. Single best rewrite under <limit> characters, same facts.
+6. One structural rule this post should follow from now on, under 20 words.
+
+Then, on a second pass after any rewrite, answer only: pass or fail; the single defect that matters; the rule for the prompt.

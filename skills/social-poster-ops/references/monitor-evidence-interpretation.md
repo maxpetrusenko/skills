@@ -1,0 +1,6 @@
+# Monitor evidence interpretation
+
+- Interpret similarity percentages using the deployed implementation. `src/lib/x-liked-autopost-similarity.ts` measures normalized unique-word Jaccard overlap, not the proportion of copied characters. Keep independent character comparisons distinct from the app's acceptance gate.
+- Treat stored provider-error truncation as an evidence limit. If `pipeline_runs.error` lacks `finish_reason` and usage, confirm only the observed HTTP status, empty content and quota failure. An explicit 4000-token cap establishes exposure to reasoning-budget exhaustion, not proof that a particular call exhausted it. Recommend structured finish-reason and token-usage diagnostics rather than repeating paid model calls during a read-only investigation.
+- Compare failure-class histograms over a bounded window before interpreting an alert-text change as recovery. A provider failure followed by a quality rejection can occur for the same continuously retried candidate.
+- Preserve a sanitized snapshot-evidence report containing capture time, integrity/count agreement, normalized timestamps, per-candidate attempts, failure histograms and actual post-target outcomes. Delete raw local DB archives after extracting evidence. Never save provider credentials or full platform records.

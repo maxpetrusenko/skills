@@ -1,0 +1,155 @@
+# TEMPLATE — main + candidate workflow: verify (Phase 2 proof) -> build (Phase 1 tree tag + reuse).
+# Extracted from the working TantraStudio `.github/workflows/build-push-image.yml`.
+# Replace every <PLACEHOLDER>. Read references/HANDBOOK.md sections 8-10 before editing.
+#
+# This single workflow runs on BOTH main and `gitea-mq/**` candidate branches, which is what makes
+# the two phases possible:
+#   * the candidate leg publishes an image under `:tree-<tree>` (only reachable after its verify is
+#     green), plus the `verify` job the queue requires;
+#   * the main leg skips the heavy verify when a candidate already proved that exact tree, and reuses
+#     that tree's image instead of recompiling.
+# `deploy` and the audit are main-only by their `if:` guards, so a candidate can never deploy and can
+# never file a landing violation.
+name: Build & Push Image (off-VPS)
+
+on:
+  push:
+    branches: [main, 'gitea-mq/**']       # candidate branch glob = the queue's prefix
+    paths:                                 # APP-SPECIFIC: keep IDENTICAL to ci-pr-verify.yml
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'src/**'
+      - 'app/**'
+      - 'components/**'
+      - 'lib/**'
+      - 'public/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/build-push-image.yml'
+  workflow_dispatch:
+
+# NO workflow-level concurrency ON PURPOSE. A workflow-level group with cancel-in-progress: true
+# cancels the whole RUN — including the deploy job, whose own job-level group does NOT shield it from
+# a workflow-level cancellation. (Observed in the reference repo: the next push cancelled the run
+# after a successful build and prod sat 15 hours stale.) Each job carries its own group instead.
+
+env:
+  REGISTRY: ghcr.io
+  COOLIFY_APP_UUID: <app-uuid>            # APP-SPECIFIC
+  BUILD_MEMORY_MAX: 5G                    # APP-SPECIFIC: defence in depth on the build path
+  BUILD_MEMORY_SWAP_MAX: 512M
+
+jobs:
+  # ------------------------------------------------------------------ main/candidate verify
+  verify:
+    name: verify                          # same check name the queue requires on the candidate
+    concurrency:
+      group: verify-${{ github.ref }}
+      cancel-in-progress: true            # only safe because this job has no production side effect
+    runs-on: [self-hosted, linux, x86_64, <shared-pool-label>]
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read                       # PHASE 2: the proof lookup reads this repo's runs/jobs
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read the tree of the commit being verified
+        id: tree
+        run: |
+          set -uo pipefail
+          TREE=$(git rev-parse "HEAD^{tree}")
+          echo "TREE=${TREE}" >> "$GITHUB_ENV"
+          echo "tree=${TREE}" >> "$GITHUB_OUTPUT"
+          echo "tree of this commit: ${TREE}"
+
+      # PHASE 2 — see scripts/tree-proof.sh for the same logic as a standalone, testable script.
+      - name: Prove this tree was already verified green by a queue candidate
+        id: tree_proof
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LANE_ACTORS_RAW: ${{ vars.DEPLOY_LANE_ACTORS }}
+        run: bash .ci-platform/tree-proof.sh
+
+      # The heavy steps are SKIPPED, never the job: the `verify` check must still report on the
+      # landed commit so the required check and the audit keep working.
+      - name: Install dependencies
+        if: steps.tree_proof.outputs.skip != 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Unit tests
+        if: steps.tree_proof.outputs.skip != 'true'
+        run: pnpm test:unit
+
+      - name: Typecheck
+        if: steps.tree_proof.outputs.skip != 'true'
+        run: pnpm typecheck
+
+      - name: Lint
+        if: steps.tree_proof.outputs.skip != 'true'
+        run: pnpm lint
+
+      - name: Build
+        if: steps.tree_proof.outputs.skip != 'true'
+        run: pnpm build
+
+      # APP-SPECIFIC: any further gate steps belong here, each gated the same way.
+
+  # ------------------------------------------------------------------ build (tree tag + reuse)
+  build-push:
+    name: build
+    needs: verify
+    # ACTOR GATE: a push that bypasses the lane is verified and imaged but must not reach production
+    # through this workflow... except that building IS reaching the registry. Keep the gate on the
+    # build job exactly as on the deploy job (HANDBOOK section 11); arm only after a lane landing is
+    # proven, or arming freezes trunk.
+    if: ${{ success() && (vars.DEPLOY_LANE_ENFORCED != 'true' || contains(format(',{0},', vars.DEPLOY_LANE_ACTORS), format(',{0},', github.actor))) }}
+    concurrency:
+      group: build-${{ github.ref }}
+      cancel-in-progress: false
+    runs-on: [self-hosted, linux, x86_64, <deploy-seat-label>]     # the ONE seat
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set lowercase image name (GHCR requires lowercase)
+        # `tr`, not `${VAR,,}`: bash 3.2 on one runner rejects the lowercase expansion.
+        run: echo "IMAGE_NAME=$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
+
+      - name: Log in to the registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login "${REGISTRY}" -u "${{ github.actor }}" --password-stdin
+
+      # PHASE 1 (reuse) — see scripts/image-reuse.sh for the same logic as a standalone script.
+      - name: Reuse the verified image of this exact tree when the lane already built it
+        id: reuse
+        run: bash .ci-platform/image-reuse.sh
+
+      - name: Build and push the image
+        if: steps.reuse.outputs.reused != 'true'
+        run: |
+          set -euo pipefail
+          image_ref="${REGISTRY}/${IMAGE_NAME}:${GITHUB_SHA}"
+          # THE TREE TAG: every run that reaches this job publishes the image under the tree it
+          # actually compiled, and it can only get here after a green verify — so a tag's existence
+          # is evidence a verify passed, and a tree no verified run produced has no tag.
+          tree="${TREE:-$(git rev-parse "HEAD^{tree}")}"
+          docker buildx build \
+            --push \
+            --tag "$image_ref" \
+            --tag "${REGISTRY}/${IMAGE_NAME}:latest" \
+            --tag "${REGISTRY}/${IMAGE_NAME}:tree-${tree}" \
+            --build-arg "GIT_SHA=${GITHUB_SHA}" \
+            --build-arg "IMAGE_REF=${image_ref}" \
+            .
+          echo "pushed $image_ref"
+
+  # ------------------------------------------------------------------ deploy: templates/deploy.yml
+  # ------------------------------------------------------------------ audit:  templates/audit.yml
+  # Paste those two job fragments here (deploy after build, audit with `needs: build-push`). They are
+  # fragments rather than separate workflows because a second workflow would add a hop the lane
+  # deliberately avoids.

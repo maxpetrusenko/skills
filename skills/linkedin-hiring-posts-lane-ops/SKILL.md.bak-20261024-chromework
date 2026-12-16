@@ -1,0 +1,45 @@
+---
+name: linkedin-hiring-posts-lane-ops
+description: Use when running the LinkedIn hiring-posts cron lane.
+version: 1.0.0
+author: Hermes Agent
+license: MIT
+metadata:
+  hermes:
+    tags: [linkedin, cron, hiring, comments, worker-2]
+    related_skills: [linkedin-dm-lane-ops, linkedin-own-post-replies-lane-ops]
+---
+
+# LinkedIn Hiring-Posts Lane (worker-2)
+
+## When to Use
+- Running the daily hiring-posts cron lane (worker-2) on the mini.
+- Debugging or extending the w2 discovery/comment pipeline in `linkedin-daily-runs/<date>/`.
+
+Daily cron lane: find fresh hiring posts, research pay, leave public comments (cap 20/day), Easy Apply only for <=24h postings with good pay. Runs against the real Chrome clone `chrome-p3` at CDP port 9333 (agent-browser session `li-p3`) on the Mac mini. NEVER cookie-inject or read ~/.linkedin-mcp; never use Social Poster. `maxpetrusenkoagent-mini` is logged out — don't use it.
+
+## Working dir
+`~/.hermes/scripts/state/job-ops/state/linkedin-daily-runs/<YYYY-MM-DD>/` holds per-day scripts + state. Copy the previous day's scripts forward and patch rather than rewriting.
+
+## Pipeline (proven)
+1. **Discover** — `w2_discover.py`: Playwright `connect_over_cdp('http://127.0.0.1:9333')`, own tab via `get_work_page` (tracked in `w2-tab.json`); ~8 hiring queries sorted by date, past-24h; incremental JSONL; sanitize lone surrogates on write (`json.dumps(..., ensure_ascii=False).encode('utf-8','replace')`).
+2. **Link resolution** — `w2_linkfetch.py`: past-week search per target, scroll, three-dot menu -> "Copy link to post" -> clipboard -> `https://lnkd.in/p/<id>` resolved via curl; saves `w2-links.json` incrementally (rerun-safe).
+3. **Comment engine** — `w2_comment.py`: rerun-safe (skips `verified`); per target: goto post -> STOP check -> duplicate guard -> click `button[aria-label="Comment"]` -> editor `[aria-label="Text editor for creating comment"]` (both verified on the live build) -> type (delay 14ms) -> mark submit via `[data-w2-submit]` -> click -> verify by FRESH reload + expand comments -> `find_text_once`. Statuses: verified / submitted_unverified / verify_failed / error / skipped.
+4. **Independent re-verify** — `w2_reverify.py` re-checks a sample of verified comments on fresh loads before reporting.
+5. **Finalize** — `w2_finalize.py`: proof `<run_id>-hiring-posts-worker2.json|.md`; update `queue-status.json` `lanes.linkedin_hiring_posts`; `scripts/state/linkedin-hiring-targets.json`; append to job-ops `outreach-dashboard.md` + `daily/<date>.md` + warm-referrals `daily/<date>.md`; write `w2-jobops-routes-<date>.json` (routed leads).
+
+## Pitfalls
+- **Group posts** (`/feed/update/urn:li:groupPost:...`): comment composer is not actionable unless the account is a group member (a "Join <group>" button shows). Skip after one check; don't burn attempts.
+- **Concurrent lanes**: apply lanes (waas ~11:30, ats ~12:30) share chrome-p3. Work in your OWN tab; never `bring_to_front`; background-tab clicks/typing via Playwright work fine; don't steal the active tab.
+- **Scroll robustness**: prefer `mouse.wheel` then fallback `window.scrollBy` if `scrollY` didn't move (background tabs can ignore wheel).
+- **Selectors drift**: verify `[aria-label="Text editor for creating comment"]` and `button[aria-label="Comment"]` with a read-only probe on a live post page before a big run; keep the probe read-only (click trigger, Escape, never type).
+- `stop_or_risk` gates: STOP file `linkedin-lane.STOP` + risk regex (captcha/checkpoint/rate-limit). Respect and record any halt; stop the run.
+- Public comments stay plain — NO contact info in comments. Contact info (max.petrusenko@gmail.com / 786-543-6688) only in DMs.
+- Wrap page evaluations in retry (`Execution context was destroyed` happens on SPA reloads); wait ~6-9s after goto before clicking.
+- Engine pacing: ~40-60s per target (goto + type + verify reload). A 12-target batch ≈ 4-5 min. Run as background process with a log file and poll.
+
+## State surfaces (all must be updated each run)
+- `~/.hermes/scripts/queue-status.json` -> `lanes.linkedin_hiring_posts`
+- `~/.hermes/scripts/state/linkedin-hiring-targets.json` (includes `warm_referrals_snapshot`)
+- job-ops `outreach-dashboard.md`, `daily/<date>.md`, `state/linkedin-daily-runs/<date>/` proof JSON/MD
+- warm-referrals `~/.hermes/state/warm-referrals/daily/<date>.md` (append a section)

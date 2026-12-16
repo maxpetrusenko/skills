@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Browser Interaction QA · Page 2</title>
+  <style>
+    :root { color: #172033; background: #eef2f7; font: 16px/1.45 system-ui, sans-serif; }
+    body { margin: 0; }
+    main { width: min(720px, calc(100% - 32px)); margin: 0 auto; padding: 48px 0; }
+    .panel { padding: 22px; border: 1px solid #ccd5e1; border-radius: 10px; background: #fff; }
+    a { color: #125cb8; }
+    .stats { margin-top: 18px; padding: 10px 12px; border: 1px solid #b9cce8; border-radius: 8px; background: #edf5ff; }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="panel">
+      <h1>Page 2</h1>
+      <p>This is the local navigation destination for the browser QA app.</p>
+      <p><a id="link-home" href="/">Return to the test page</a></p>
+      <div class="stats" aria-live="polite">Recorded events: <strong id="event-count">0</strong> · Last event: <code id="last-event">none</code></div>
+    </section>
+  </main>
+  <script>
+    (() => {
+      let t0 = performance.now();
+      let lastMouseAt = -Infinity;
+      let lastScrollY = window.scrollY;
+      window.__events = [];
+      window.__typeProbeOk = true;
+
+      const targetLabel = (target) => target && (target.id || (target.tagName && target.tagName.toLowerCase())) || "document";
+      const number = (value) => typeof value === "number" && Number.isFinite(value) ? value : 0;
+      const updateStats = (event) => {
+        document.getElementById("event-count").textContent = String(window.__events.length);
+        document.getElementById("last-event").textContent = event ? `${event.type} @ ${event.target}` : "none";
+      };
+      const record = (event) => {
+        const now = performance.now();
+        if (event.type === "mousemove" && now - lastMouseAt < 16) return;
+        if (event.type === "mousemove") lastMouseAt = now;
+        let dy = event.type === "wheel" ? number(event.deltaY) : 0;
+        if (event.type === "scroll") {
+          dy = number(window.scrollY) - lastScrollY;
+          lastScrollY = number(window.scrollY);
+        }
+        const item = { t: now - t0, type: event.type, key: event.key || "", data: event.data || "", target: targetLabel(event.target), isTrusted: event.isTrusted, value: null, x: number(event.clientX), y: number(event.clientY), dy };
+        window.__events.push(item);
+        updateStats(item);
+      };
+      ["keydown", "keyup", "keypress", "beforeinput", "input", "paste", "click", "mousemove", "wheel", "scroll"].forEach((type) => document.addEventListener(type, record, true));
+      window.__reset = () => {
+        window.__events.length = 0;
+        t0 = performance.now();
+        lastMouseAt = -Infinity;
+        lastScrollY = window.scrollY;
+        updateStats(null);
+      };
+      window.__snapshot = () => ({ events: window.__events.map((event) => ({ ...event })), t0, values: {} });
+      window.__setTarget = (id) => {
+        const target = document.getElementById(id);
+        if (target && target.focus) target.focus();
+        return target || null;
+      };
+    })();
+  </script>
+</body>
+</html>

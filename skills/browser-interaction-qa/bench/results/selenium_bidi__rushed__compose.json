@@ -1,0 +1,66 @@
+{
+  "runner": "selenium_bidi",
+  "profile": "rushed",
+  "mode": "compose",
+  "target": "txt-area",
+  "seed": 77,
+  "status": "ok",
+  "planned": {
+    "planned_wpm": 89.32,
+    "planned_duration_ms": 64700.39,
+    "iki_mean_ms": 134.35,
+    "iki_sd_ms": 75.89,
+    "chars": 295,
+    "backspaces": 4,
+    "errors_injected": 4,
+    "corrections": 4,
+    "kspc": 1.027,
+    "pauses": {
+      "think": 2,
+      "sentence": 3,
+      "word": 52,
+      "paragraph": 4
+    }
+  },
+  "measured": {
+    "wall_s": 71.969,
+    "achieved_wpm": 49.19,
+    "iki_mean_ms": 170.56,
+    "iki_sd_ms": 115.38,
+    "iki_p95_ms": 418.8,
+    "iki_n": 310,
+    "iki_all_mean_ms": 223.23,
+    "iki_all_sd_ms": 425.88,
+    "keystrokes": 319,
+    "keystrokes_per_char": 1.081,
+    "sched_vs_actual_ms": 7269.0,
+    "steps": 622,
+    "steps_per_s": 8.64
+  },
+  "page": {
+    "events": 1541,
+    "keydown": 319,
+    "keyup": 311,
+    "keypress": 299,
+    "beforeinput": 303,
+    "input": 303,
+    "paste": 0,
+    "paste_events": 0,
+    "isTrusted_true": 1541,
+    "isTrusted_false": 0,
+    "final_text": "The workshop list still needs a sorted view by signup date, and the door volunteer wants a printed copy.\nWeek two added five new people and five payment updates, so the import has to match on email before it creates anything.\n\nBoth totals have to agree with the CSV before I hand the file over.\n",
+    "value_len": 295,
+    "exact_match": true,
+    "levenshtein": 0
+  },
+  "artifacts": {
+    "screenshot": "/Users/maxpetrusenko/.hermes/skills/software-development/browser-interaction-qa/bench/results/selenium_bidi__rushed__compose.png",
+    "trace": "",
+    "events_json": "/Users/maxpetrusenko/.hermes/skills/software-development/browser-interaction-qa/bench/traces/selenium_bidi__rushed__compose.events.json"
+  },
+  "notes": [
+    "synthetic local-app session; Selenium WebDriver BiDi capability probe",
+    "BiDi input.performActions completed",
+    "timing planned_ms=64700.39 measured_wall_ms=71969.4"
+  ]
+}

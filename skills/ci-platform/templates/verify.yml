@@ -1,0 +1,96 @@
+# TEMPLATE — PR-head required check. Extracted from the working
+# TantraStudio `.github/workflows/ci-pr-verify.yml`. Replace every <PLACEHOLDER>.
+#
+# This file carries the REQUIRED CHECK the merge queue waits for, on the PR head. Its job key must
+# be exactly `verify` (the queue's list separator is a comma, so a multi-part job name like
+# "Test, typecheck, lint, build" cannot be expressed in GITEA_MQ_REQUIRED_CHECKS).
+#
+# DELIBERATELY NO `push` TRIGGER: the main-side gate lives in the build workflow
+# (templates/build-push-image.yml), and the reference repo's CI contract test asserts this file has
+# none — duplicating the gate here costs ~5 minutes per landing.
+#
+# BEFORE EDITING: read the repo's CI contract tests. They typically grep this job for literal
+# command strings (`pnpm test:unit`, `pnpm typecheck`, ...), so wrapping or renaming a step turns the
+# REQUIRED check red for every candidate.
+name: <App> PR Verification
+
+on:
+  pull_request:
+    branches: [main]
+    # APP-SPECIFIC: the application path manifest — the single source of truth for "this change
+    # affects the shipped image". Keep it IDENTICAL (same entries, same order) to the list in the
+    # build workflow; the reference repo deep-equals them in CI and fails on drift.
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'src/**'
+      - 'app/**'
+      - 'components/**'
+      - 'lib/**'
+      - 'public/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/ci-pr-verify.yml'
+      - '.github/workflows/build-push-image.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: application-pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true          # superseding a PR run is pure waste to keep
+
+jobs:
+  verify:
+    name: verify                    # THE REQUIRED CHECK NAME — must equal GITEA_MQ_REQUIRED_CHECKS
+    # Shared runner pool, never the single deploy seat: this job touches no registry, no host ssh and
+    # no deploy API.
+    runs-on: [self-hosted, linux, x86_64, <shared-pool-label>]
+    timeout-minutes: 15             # gate class: ~2x the measured max (median 5.1m, p90 6.6m, max 7.9m)
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+          # Self-hosted runners share the default dest across jobs and race on it
+          # (ENOTEMPTY .../setup-pnpm/node_modules/...). runner.temp is unique per runner.
+          dest: ${{ runner.temp }}/setup-pnpm
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # APP-SPECIFIC: the gate steps. The reference repo runs exactly these four, in this order,
+      # with these literal commands (its contract test greps for them).
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Unit tests
+        run: pnpm test:unit
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Build
+        run: pnpm build
+
+      # APP-SPECIFIC (optional but proven useful): pin the specs that guard regressions the rest of
+      # the suite misses. These run in the one gate that already blocks every PR touching these
+      # paths, rather than in a nightly report nobody reads.
+      - name: Install Playwright browser
+        run: pnpm exec playwright install chromium
+
+      - name: <critical e2e spec>
+        env:
+          PLAYWRIGHT_PORT: '3411'
+          PLAYWRIGHT_DATA_FILE: ${{ runner.temp }}/ci-pr-verify-<spec>-store.json
+        run: pnpm exec playwright test tests/e2e/<spec>.spec.ts --project=chromium

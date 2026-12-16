@@ -1,0 +1,2 @@
+Handoff rule: do this one task, then stop. Do not expect follow-up messages.
+Before your final reply: `python3 ~/.claude/skills/worker-handoff/handoff.py new <slug>`, fill it, save to `<repo>/.handoffs/<yyyymmdd-hhmm>-<slug>.md` (no repo: `~/.claude/handoffs/`), run `handoff.py validate <file>` until it exits 0. Final reply = the output of `handoff.py receipt <file>` only (at most 2 KB), then end your turn. Also write a handoff early if context nears 150k, about 80 turns pass, or you are blocked.

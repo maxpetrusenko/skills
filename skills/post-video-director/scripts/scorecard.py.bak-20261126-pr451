@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Shareability scorecard: the gate before any post gets a draft or a video. The code decides, not the model.
+
+  scorecard.py check card.json     prints the verdict as JSON. Exit 0 pass, 1 fail, 3 unreadable card
+
+card.json: {"scores": {"<dim>": 0-5, ...}, "why": {"<dim>": "evidence from the source", ...}, "visual_blocker": null or "name"}
+Pass: all 8 dims present, every dim has a why, composite >= 28 of 40, and no visual blocker.
+
+Coverage gate (Max 2026-11-06, "value is the most important thing"): a post built from someone else's
+post/paper/report must carry the source's important points. When the card declares a source (card["coverage"]
+or card["sourced"] is true), the model lists the source's key points and marks each important point carried or
+not; coverage% = carried important points / all important points. Under COVER_MIN_PCT% fails the card, which the
+lane turns into a self-heal rewrite before a draft. A post with no external source leaves coverage out and the
+gate is silent. See the stale-docs case in test_scorecard_coverage.py.
+"""
+import json, sys
+
+DIMS = ("novelty", "stealable", "proof", "hook", "specificity", "feedback_bait", "save_shape", "craft")
+# the take-post lane swaps feedback_bait (a done-tool's "steal this" ask) for stance (a defensible opinion)
+DIMS_TAKE = ("novelty", "stealable", "proof", "hook", "specificity", "stance", "save_shape", "craft")
+PASS_COMPOSITE = 28
+COVER_MIN_PCT = 80   # a sourced post must carry >= 80% of the source's important points
+
+
+def coverage_pct(card: dict):
+    """Share of the source's IMPORTANT points the post carries, 0-100, or None when the card is not sourced.
+
+    card["coverage"] = {"source": {...}, "source_points": [{"point": str, "important": bool, "carried": bool}, ...]}
+    Falls back to explicit counts {"important_total": n, "important_carried": m} when points are not itemised."""
+    cov = card.get("coverage")
+    if not isinstance(cov, dict):
+        return None
+    pts = cov.get("source_points")
+    if isinstance(pts, list) and pts:
+        imp = [p for p in pts if isinstance(p, dict) and p.get("important")]
+        if imp:
+            carried = sum(1 for p in imp if p.get("carried"))
+            return round(100 * carried / len(imp))
+    tot, car = cov.get("important_total"), cov.get("important_carried")
+    if isinstance(tot, (int, float)) and not isinstance(tot, bool) and tot > 0 \
+       and isinstance(car, (int, float)) and not isinstance(car, bool):
+        return round(100 * max(0, min(car, tot)) / tot)
+    return None
+
+
+def is_sourced(card: dict) -> bool:
+    """A post built on someone else's post/paper/report. Explicit flag, or an itemised coverage block."""
+    if card.get("sourced") is True:
+        return True
+    cov = card.get("coverage")
+    return isinstance(cov, dict) and bool(cov.get("source_points") or cov.get("important_total") or cov.get("source"))
+
+
+def verdict(card: dict, dims: tuple = DIMS) -> dict:
+    scores, why = card.get("scores") or {}, card.get("why") or {}
+    reasons = []
+    for d in dims:
+        v = scores.get(d)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 5:
+            reasons.append(f"bad score: {d}")
+        if not str(why.get(d) or "").strip():
+            reasons.append(f"no evidence: {d}")
+    extra = sorted(set(scores) - set(dims))
+    if extra:
+        reasons.append("unknown dims: " + ", ".join(extra))
+    composite = sum(v for d, v in scores.items() if d in dims and isinstance(v, (int, float)) and not isinstance(v, bool))
+    if composite < PASS_COMPOSITE:
+        reasons.append(f"composite {composite} < {PASS_COMPOSITE}")
+    if card.get("visual_blocker"):
+        reasons.append(f"visual blocker: {card['visual_blocker']}")
+    cov_pct = coverage_pct(card)
+    if is_sourced(card):
+        if cov_pct is None:
+            reasons.append("coverage: sourced post but source_points not extracted")
+        elif cov_pct < COVER_MIN_PCT:
+            reasons.append(f"coverage {cov_pct}% < {COVER_MIN_PCT}% of source key points")
+    return {"composite": composite, "max": 5 * len(dims), "pass": not reasons, "reasons": reasons,
+            "coverage_pct": cov_pct, "sourced": is_sourced(card)}
+
+
+def main(argv) -> int:
+    if len(argv) != 3 or argv[1] != "check":
+        print(__doc__)
+        return 3
+    try:
+        card = json.load(open(argv[2]))
+        if not isinstance(card, dict):
+            raise ValueError("card is not an object")
+    except (OSError, ValueError) as e:
+        print(json.dumps({"pass": False, "reasons": [f"unreadable: {e}"]}))
+        return 3
+    v = verdict(card)
+    print(json.dumps(v))
+    return 0 if v["pass"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

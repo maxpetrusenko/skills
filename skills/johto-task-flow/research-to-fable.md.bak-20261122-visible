@@ -1,0 +1,78 @@
+# Research to Fable: one workflow for every Johto research (Max 2026-11-22)
+
+Extends SKILL.md steps 1 to 4 and probe.md. It replaces nothing. Use it on EVERY Johto research so a task moves to the Fable run with the same steps each time. Each step has a WHY line.
+
+## 1. Information tiers (core rule)
+
+Two tiers, never mixed.
+
+- Research models get the FULL picture: the Studio slot, the live rules, golden exemplars (`johto-exemplars --task <id>`), the defect kinds wanted (step 2), the leak-check duty, and the per-repo NOTES headings (step 7). Default: Sonnet 5.5 high. Hard kinds: add an Opus 5.5 xhigh pass.
+- The Opus probe and the Fable lane get ONLY the opening prompt plus symptom-only follow-ups. No tips, no file names, and no seed, worker, checker or research files readable in the lane.
+
+WHY: the probe exists to predict Fable, so it must see what Fable sees. Any tip turns a hard task into a one-shot. A/B 2026-11-22 (immich): Opus xhigh found 2 hard clean defects, Sonnet 0 to 1 and with wrong labels. Use the stronger model for the hard kinds, never for the lane.
+
+## 2. Research brief
+
+- 2 to 3 repos per research, pinned commit URL each.
+- Policy gate BEFORE a repo is added: `python3 ~/.claude/hooks/johto_check.py policy <owner/repo>` scans AGENTS.md, CLAUDE.md, CONTRIBUTING.md and README.md for AI-contribution bans (exit 1 = drop the repo) and disclosure rules (WARN). WHY: the uptime-kuma AGENTS.md ban was found only after a probe (2026-11-22). A network failure prints UNVERIFIED: read the files by hand.
+- 6+ verified defects per repo, each with file:line, a repro command and a test command.
+- At least 3 of them hard kinds: (a) exists only after a real event (restart, clear, new item), (b) silent missing rows or data, no error line, (c) multi-path, 3+ code paths, (d) not checkable by reading the code.
+- Leak check: search GitHub issues and PRs for each defect. A defect already reported or fixed upstream is leaked and does not count.
+- Done gate: `prompt_facts.md` + `prompt_v1.txt` in `research/<short>/`. No Max-voice goal, DP or success text (LLM policy).
+
+WHY: loud defects (error lines, failing tests) get fixed in minutes; the hard kinds are what keep a run past 45 min. Unverified or leaked defects waste a lane and a logged run.
+
+## 3. Prompt
+
+- Describe the operator pain at symptom level. Do NOT name the event-gated defects (restart, clear, new item); keep them for follow-ups.
+- Example: v1 named "clear heartbeats" and "after a restart"; the final version dropped both. Naming them hands the model the fix.
+- Run `johto_check.py slot` and `johto_check.py prompt`, then unslop, then Max's TEXT approval (`johto-approve`, step 2 of SKILL.md).
+
+WHY: the opening prompt is locked in Studio once typed. Whatever it names, the model will check first.
+
+## 4. Lane preflight
+
+- One prework lane fits the uniclaw Docker VM (6.2 GB). Check who else holds lanes before starting.
+- Ports free; disk free; networks per `~/Desktop/Projects/manager/brain/johto/prework-lane-map.md`.
+- Seed from host scripts (the `seed/` dir). Push or traffic senders run outside the lane. No readable pid.
+- Seed artifacts live outside the lane or are cleaned before the prompt. The 11-22 probe left `/tmp/.s` and `/tmp/.upstream` in the lane: a hint risk.
+- Traffic starts after the prompt Enter, never at seed time (probe.md section 2).
+
+WHY: a lane that cannot start, or that carries seed traces, ruins the probe and the Fable run alike.
+
+## 5. Probe
+
+- Opus 5.5 xhigh, human-typed opening prompt, nothing else in the lane.
+- 5-min check: more than half the defects fixed means a one-shot, kill it. Hard stop at 12 min.
+- Grade the hidden checks AT the stop, then read the transcript for hint reading (did it open any seed or checker file, any leftover artifact).
+- Go/No-Go per probe.md section 3. NO-GO follows probe.md section 4.
+
+WHY: "still executing" is not a verdict; the hidden-check grade is (probe-v2 was 12/12 at the 12-min stop). The transcript shows whether the result came from the task or from a leak.
+
+## 6. Fable run
+
+- Fresh clean lane, same seed, never an Opus session carried over.
+- Max's separate LANE-RUN approval (`johto-lane-go <task> --approved-by-max`), then the human-typed prompt.
+- Follow-ups only from verified symptoms (johto-lane-driver rule 9), typed one at a time, no tips.
+- Target 45+ min Claude time and 3+ counted follow-ups; stop rule in SKILL.md.
+
+WHY: the logged run is the only one that counts and the budget is one. Fable must meet the task exactly as the probe did.
+
+## 7. Logging
+
+- Write to the Notion Task page after every step (facts, brief, probe digest, lane notes).
+- Keep reusable defects under per-repo NOTES headings (repo, commit, defect, kind, file:line, repro, leak-check result) so any later task on that repo can reuse them.
+- Rejected or discarded tasks: reuse through the Notion "Johto Rejected Index" (https://app.notion.com/p/420272b56797818982baf12d4de4f177).
+
+WHY: seed engineering is the most token-expensive step; defects verified once should be paid for once.
+
+## 8. Ops permissions
+
+- The hook allowlist `~/.claude/hooks/johto_ops_allow.py` covers research and probe ops (ssh wrapper, tmux, prework.py, docker stop/start/exec/cp on prework-task_*, scp of seed and probe files).
+- Deletes need a DELETE-REASON line and Max's OK. No prune, no wildcard removal.
+
+WHY: the parent may run these directly without opening a worker; anything outside the list goes to a worker or to Max.
+
+## Where the brief template lives (checked 2026-11-22)
+
+Template: `~/Projects/mercor-johto/research/prompts/b8d1.txt` on uniclaw (user `user`, 18 lines). `johto-research-start` fills the slot header and appends the same-slot exemplars. Tier-1 coverage is partial: it has slot, file:line facts and exemplars; it lacks the hard-kind list, 6+ per repo, leak check, event-gated defect rule and the per-repo NOTES headings. Not edited here (uniclaw hooks block it); update it from pro.

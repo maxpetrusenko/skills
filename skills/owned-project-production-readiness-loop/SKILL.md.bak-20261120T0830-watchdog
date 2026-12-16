@@ -1,0 +1,88 @@
+---
+name: owned-project-production-readiness-loop
+description: "Use when running Max's owned-project PR loop."
+version: 1.0.0
+author: Hermes Agent
+license: MIT
+metadata:
+  hermes:
+    tags: [production-readiness, github, pr, owned-projects, verification]
+    related_skills: [github-issue-to-pr, github-pr-workflow, prod-app-infra-triage, requesting-code-review]
+---
+
+# Owned-Project Production-Readiness Loop
+
+Use this for Max's recurring owned-project lane: inspect an owned repo and create exactly one high-confidence draft PR, or exactly one evidence-backed issue when a PR would be unsafe.
+
+## Contract
+
+- Produce one focused improvement only: performance, production-readiness, small risk-reducing refactor, or an obvious reliability feature.
+- Do not deploy, merge, rotate secrets, send public messages, or mutate production systems.
+- Search existing open/closed issues and PRs before choosing work.
+- Prefer production gates, health/smoke checks, secret-handling hardening, deploy safety, and recoverability over cosmetic diffs.
+- If confidence is below 0.78, create/report an issue instead of opening a PR.
+
+## Procedure
+
+1. **Evidence first.** Locate the repo, default branch, deployments/domains, open PRs/issues, recent commits, live read-only health/smoke surfaces, and local test commands.
+2. **Read owner context early.** Check manager brain/GBrain/repo docs before editing; update the project note after success with the PR/issue and verification proof.
+3. **Pick one change.** Lock scope to the smallest measurable improvement with a clear file owner and acceptance test.
+4. **Use an isolated branch/worktree.** Do not dirty Max's original working tree unless that repo is already the intended workspace.
+5. **TDD when code changes.** Add a failing regression/smoke test first, then implement the minimal fix.
+6. **Verify vertically.** Run targeted tests, repo-level tests/lint/typecheck/build as applicable, `git diff --check`, and a safe live read-only smoke if the project has deployed URLs.
+7. **Autoreview.** Run the preferred review lane. If Steipete/Codex/Claude auth/config blocks, record that as review-lane degradation and run an independent Hermes/gstack fallback review; do not treat a CLI auth or syntax failure as a code finding.
+8. **Open draft PR or issue.** PR body must include problem, evidence, baseline/impact, files changed, tests, autoreview result, and residual risk.
+9. **Verify external state.** Read back the PR/issue URL, draft/open state, base/head branch, commits, and changed files before claiming completion.
+
+## Output
+
+Return:
+
+- `STATUS: PR_CREATED | ISSUE_CREATED | BLOCKED`
+- project key and repo
+- PR/issue URL
+- confidence and category
+- tests run
+- autoreview result
+- token usage if available
+- manager brain path updated or `BRAIN_NOTE`
+
+## Pitfalls
+
+- Do not create duplicate PRs for gaps already covered by active draft PRs. Run the duplicate search BEFORE writing code, and never from `gh pr list --limit 40` (a repo past ~280 PRs hides older open drafts; a whole built-and-discarded implementation was a duplicate of #244 for exactly this reason). Do both: `gh pr list --state open --limit 200 --json number,files --jq` filtered on the target path regex, and `gh pr list --state all --search '<2-3 candidate keywords> in:title,body'`.
+- Before writing, run `scripts/agent-ci-stack-audit --path '<target regex>'` (manager repo): it lists the open PRs touching that path across the whole open set, the pairwise `merge-tree` conflicts, the minimum rebase set and a landing order, and returns `OPEN` / `REVIEW_EXISTING` / `HOLD`. Do not hand-compute that table again.
+- Its refs go stale on a reused checkout: a daily loop keeps yesterday's `refs/prs/<n>`, so refresh with a forced refspec (`+pull/<n>/head:refs/prs/<n>`) and prefer `origin/<base>` over local `main`. A test fixture must push to `refs/pull/<n>/head` - a plain branch push does not satisfy that refspec.
+- Git conflicts on *adjacent* lines: a 3-line fixture makes every PR look mutually conflicting. Space fixture edits ~10 lines apart before concluding the tool is wrong.
+- When 3+ open drafts already touch the target file, a new draft makes things worse: file ONE issue about landing the stack instead. Fetch heads (`git fetch origin pull/N/head:refs/prs/N`), run `git merge-tree --write-tree origin/main refs/prs/N` per PR and per pair (exit 1 = conflict; exit 1 also means a bad ref, so confirm every ref exists), simulate landing with `merge-tree` + `commit-tree`, and give the minimum rebase set (vertex cover of the conflict pairs). Read each red check's log before blaming the PR: stale reds from before a main-fix are common. Drafts also need `gh pr ready` before merge-gate can merge them (GitHub: drafts cannot be merged).
+- Do not broaden scope after finding an adjacent hardening idea; record it as residual/future risk.
+- Probe shell-gate input acquisition separately from matching: missing explicit targets, execution outside a Git repo, and corrupt temporary Git indexes must not become an empty clean result. `set -e` does not propagate failures from process substitutions into the consuming loop. Compare unchanged main and any apparently covering draft head, with benign/empty/finding controls, before filing a distinct issue; label expected failing acceptance tests honestly when no fix is attempted.
+- Do not leak secret values from `.env`, Doppler, Firebase, CI logs, browser profiles, or request dumps.
+- Codex review selection flags are picky: with current local Codex, do not combine `--base`, `--uncommitted`, or `--commit` with a custom prompt; see the `codex` skill before using that lane.
+- Public-action proof, verification proof, cleanup proof, and diagnosis are separate layers; label each honestly.
+- For approval-provenance findings, read the documented trust model before assigning severity. Prove caller-asserted channel approval with isolated broker state, no-proof and wrong-nonce controls, and harmless local execution on main plus adjacent draft heads. A same-user shell counterexample is not remote compromise or OS privilege escalation; if verifier identity and protected state need a maintainer decision, file one scoped issue rather than a speculative security patch.
+- Check the terminal's actual `TMPDIR` and explicitly set it to the permitted runtime scratch before running fixture probes. The runtime description does not guarantee the inherited shell variable matches it.
+- On max-mini both review engines can be dead at once (`codex exec review` → `401 unauthorized_unknown`, `claude -p` → `Not logged in`, no `droid`). Probe once, then go straight to the manual/gstack diff review and record the degradation — do not retry auth mid-loop.
+- GitHub's check-run `.name` is exactly the workflow job `name:`. Use `gh api .../commits/<sha>/check-runs` on recent merged PR heads as ground truth when verifying a required-check contract.
+- `scripts/agent-gbrain` crashes with `args[@]: unbound variable` on macOS bash 3.2 whenever a branch execs with zero extra args (e.g. `--help`); pass a flag such as `--repo` or it reads like a policy denial.
+- The repo's tier-3 done gate needs `--gbrain-sync` after a `brain/` edit, which requires a High-risk broker approval. Report that as an explicit gap instead of claiming sync.
+- A test file on disk is not coverage. `tests/test_*.sh|py` can exist and be referenced by nothing (`grep -rn <filename> .github scripts docs` → zero hits), so it never runs. Check that before trusting a repo's test health, and wire the important ones into the required check rather than adding a parallel new test.
+- Keep small CLI regression gates dependency-free when the runner installs only Python. Exercise them with `python3 -S -m unittest` in a clean environment; a worker's local pytest installation does not prove CI can run the suite. Never add a host-specific TMPDIR path to repository CI.
+- Test missing argv separately from an explicit empty string, and test malformed optional arguments even when the corresponding evidence flag is present. Use real subprocesses with timeouts and temporary audit directories, and verify the suite against unchanged baseline source rather than trusting worker test labels.
+- Prove a new gate by mutation, not by a green run: remove the property it guards (drop the pin, the base guard, the exact-ref read), show the required check passes without the change and fails with it. A test that passed on first write has not been shown to catch anything.
+- Verify the premise of a concurrency/isolation claim before writing it into the PR: a single self-hosted runner serializes jobs, so "PR build and push build overlap on the runner" is false unless a second runner serves the label. Check `~/<runner>/.runner` (`agentName`, `gitHubUrl` only; never `.credentials`) and `ps` for `Runner.Listener` when `gh api .../actions/runners` 404s on token scope. State the exposure you actually reproduced (here: concurrent local/agent-lane runs) and the one you could not (CI).
+- Fixed-name scratch files under `/tmp` in a gate script are a race AND often a false-pass: `if cmd >/tmp/fixed` swallows a failed redirect (stale unwritable file) as "no match". When one script has the pattern, grep its callees for the same (`agent-secret-scan` had it). Fix the class with `mktemp -d` + one `EXIT` trap, and export `TMPDIR` inside the private dir so children's own `mktemp` land there.
+- An EXIT trap that cleans scratch must be hardened or it becomes the bug: `trap '' PIPE; set +e` first (a closed stderr, `cmd 2>&1 | head`, otherwise aborts it before the `rm`), keep `$?`, and print the newest scratch evidence on failure because the trap deletes the only record of why a `grep -q` check failed. `RETURN` traps are not function-scoped (they refire on later returns and trip `set -u`); use one script-level `EXIT` trap. Keeping `$?` is not enough on macOS `/bin/bash` 3.2 (the only bash on max-mini and its runner): a `set -u` abort in any script with an `EXIT` trap exits **0**, because the trap already sees `rc=0`. Add a `completed=0` sentinel (set to 1 on the last line; the trap exits 1 when `rc==0` and not completed), and write guard assertions as explicit `case`/`exit 1`, never as an unset-variable expansion. Probe it with `/bin/bash` explicitly: a newer bash on PATH hides the quirk.
+- Static tripwires on a CI script only catch the historical pattern. Pair them with a manual behavioural mode that runs the real script (abort path, closed pipe, N parallel) and keep it out of the required check if it recurses. Prove each tripwire with a mutation file, and re-check that a mutation actually changed the file (macOS `sed -i` chokes on a `#` delimiter, so a broken mutation "passes" vacuously).
+- Before opening a PR that edits a hot file, run `git merge-tree --write-tree --name-only <your-commit> origin/pr/<n>` against every open draft touching it (fetch `+refs/pull/*/head:refs/remotes/origin/pr/*`) and put the conflict list in residual risk. Do not run `git stash --include-untracked` in a worktree holding uncommitted work just to build a temp commit; use a throwaway `GIT_INDEX_FILE` + `git commit-tree`.
+- `pending-missing` in `scripts/merge-gate verdict` is not automatically a contract break: a required name can be emitted by a `needs:` summary job that only reports after its matrix finishes. Read the workflow before calling it a rename.
+- Size a CI-cost claim from the jobs API, not the run list: `runs[].updatedAt - createdAt` includes runner queue wait (a 5 s script showed 193-518 s "runs"). Use `gh api actions/runs/<id>/jobs` `created_at/started_at/completed_at` and `runner_name`; report queue wait and job time separately and size the saving as stale-runs x job-seconds. Say so when the win is modest.
+- Never run `codex exec` unredirected as an engine probe: its model-list failure dumps ~60 KB into the terminal. Redirect to a file and `tail`. As of 2026-11-01 `codex` fails (`gpt-5.5` unsupported on the ChatGPT account) while `claude -p` answered; probe each once, then use an independent `delegate_task` diff review as the fallback and record the degradation.
+- A live concurrency/cancel demo needs the first run to exist: two pushes seconds apart are coalesced by GitHub (no run at all for the middle sha). Push, poll `gh api 'actions/runs?head_sha=<sha>'` until the run is `queued`, then push again; the superseded run ends `completed/cancelled` in the same second. If the new head sits `pending`, read the job timeline before blaming the concurrency hand-off: on one self-hosted runner it is usually FIFO behind another workflow's job.
+- `write_file` scratch paths and the terminal's `$TMPDIR` are different directories; pass `--body-file` an absolute path, not `$TMPDIR/...`.
+- A CI/smoke script that runs the control-plane gate on purpose with fake evidence writes real rows to `state/agent-control/audit.jsonl` unless it owns `AGENT_CONTROL_AUDIT_DIR` (agent-ci wrote +5 per run; 175 of 183 local rows were smoke). Measure a log's synthetic share before and after, and have the script assert the rows landed in its private dir.
+- Never write an overlap claim about another draft PR from its file list or grep hits: read its `scripts/...` hunks (`gh pr diff <n> | awk` on the file) and run the `git merge-tree` check. A claim that "#256 does not touch the gate smoke" was wrong until the hunks were read.
+- Fixing a keyword classifier in a policy gate (tier / coding-overlay detection): keep the substring match and blank an enumerated list of benign whole words first. Do not switch to word boundaries plus per-keyword prefix lists; that silently drops compounds (`preprod`, `prod1`, `MongoDB`, `authtoken`, `tsconfig`, `retest`, `runTests`) in the unsafe direction, and a gate that fails open on tier 3 lowers required evidence with no error. Never list a word that can be the only trigger of a real edit (`requirements.txt`, `required`, a form `description`, a Stripe `subscription`, `--quiet`, terraform `resource`). Pin both directions in one table-driven test and add a guard row for every word you decline to list.
+- Measure a classifier change by replaying real history old-vs-new, not by your own examples: run ~300 recent commit subjects through `git show origin/main:<script>` and the new script, then bucket every flip (tier up, tier down, coding true->false, false->true). Read the true->false bucket by hand. It also exposes recall holes the old accidents were hiding (here `feat(...)` was caught 25/88 by luck).
+- An independent reviewer must be able to execute the gate: hand it the old script path, a corpus runner and a ban on editing the repo. A diff-only review approved a design that a run of 274 realistic phrasings showed was 87 cases weaker. Expect two rounds; treat BLOCKING from an executing reviewer as a design signal, not a nit.
+- `sed -E 's/(^|[^[:alnum:]])(LIST)([^[:alnum:]]|$)/\1 \3/g'` with an interpolated alternation: any parenthesised group inside LIST shifts `\3` onto the inner group, re-inserts a fragment and drops the real boundary (`guidance latest` -> `ancelatest`). Keep the list flat (no parentheses), loop with `-e ':a' ... -e 'ta'` so adjacent words go too, and test a benign word directly before a whole-word keyword plus a structural no-`(` assertion. Use multiple `-e` for BSD sed labels.
+- `printf '%s' "$text" | grep -Eq pat` under `set -o pipefail` loses the match once `$text` is multi-line and larger than the pipe buffer (~64KB): `-q` exits on the first match, the writer takes SIGPIPE, the pipeline reads as failed. A single huge line does NOT reproduce it (grep reads to end of line first), so test with many short lines and the keyword on line 1. Use `grep -E pat >/dev/null`.

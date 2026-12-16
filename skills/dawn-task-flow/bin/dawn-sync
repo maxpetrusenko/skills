@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""dawn-sync: pro CLI for the Dawn Notion writer on the mini (~/.agent-fleet/bin/dawn_sync.py). The writer runs on the mini (recurring-job rule); this wraps ssh.
+  dawn-sync [<task_id>|all] [--dry-run] [--json]      snapshot: ensure rows + refresh counts/dates (default: all)
+  dawn-sync task <task_id>                            ensure My Tasks row + Idea version (19 Steps) + Submission version (Steps 20-34)
+  dawn-sync status <task_id> <studio_status>          Idea Draft|Idea Submitted|Idea Returned|Idea Approved|Recording|Ready for Review|Needs Edits|Ready for Delivery|Discarded
+  dawn-sync recording <task_id> <dir>                 scan the folder here (recording_*.zip, Deliverables.zip, Metadata.rtf, video.mp4), prefill EMPTY submission Steps only
+  dawn-sync golden <task_id> <version>                run dawn-golden-check here on that version's Steps (Domain, Main app, Supporting apps are task-level: checked against the task properties, result in the task's Agent notes as a 'Task fields check' line), write AI pass / AI findings / Skill proof
+Never overwrites a Step Value, never touches Approved/Typed Steps. Prints one summary line (--json: full result). Exit 0 ok, 1 error."""
+import json, os, shlex, subprocess, sys, zipfile
+
+REMOTE = "python3 ~/.agent-fleet/bin/dawn_sync.py"
+SUBS = {"task", "status", "recording", "golden", "snapshot", "all"}
+GOLDEN = {"Domain": ["domain"], "Goal": ["goal"], "Main app": ["main-app"], "Supporting apps": ["supporting-apps"], "Suggest an app": ["suggest-app"],
+          "Why is this app relevant (optional)": ["why-app"], "Chain": ["chain"], "Starting input": ["starting-input"], "Chain vision": ["chain-vision"],
+          "Expertise 1 What": ["expertise-1"], "Expertise 2 Why": ["expertise-2"], "Expertise 3 Novice": ["expertise-3"],
+          "Anticipated judgment calls": ["judgment-calls"], "Workflow 1 Phases": ["workflow-1"], "Workflow 2 Rising complexity": ["workflow-2"],
+          "Workflow 3 Constraints and decisions": ["workflow-3"], "Workflow 4 Changes to your files": ["workflow-4"], "Input files": ["input-files"],
+          "Final output files": ["output-files"], "Expertise and judgment summary": ["expertise-summary"], "Metadata.rtf Request": ["metadata-request"],
+          "Topology": ["metadata-topology"], "Task Description": ["metadata-task-description"], "Deliverables.zip rows": ["deliverables-zip"],
+          "video.mp4": ["video"], "recording zip": ["recording-zip"], "AutoQC Files & Recording": ["autoqc-files"], "AutoQC Narration": ["autoqc-narration"],
+          "Manual and PII checks": ["manual-checks", "pii-checks"], "Final Confirmation": ["final-confirmation"], "Final Notes": ["final-notes"]}
+CHECK = os.path.expanduser("~/.local/bin/dawn-golden-check")
+
+
+def remote(args, stdin=None, timeout=240):
+    cmd = ["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", "mini", REMOTE + " " + " ".join(shlex.quote(a) for a in args)]
+    p = subprocess.run(cmd, input=stdin, capture_output=True, text=True, timeout=timeout)
+    out = (p.stdout or "").strip()
+    try:
+        return json.loads(out)
+    except ValueError:
+        return {"error": "ssh rc=%s %s" % (p.returncode, (out or p.stderr).strip()[-300:])}
+
+
+def scan_dir(path):
+    """Same facts as dawn_sync.scan_dir on the mini (zip central directories only)."""
+    out = {"dir": path, "recording_zips": [], "deliverables": None, "metadata_rtf": False, "video": None}
+    if not os.path.isdir(path):
+        return out
+    for root, _d, files in os.walk(path):
+        if root[len(path):].count(os.sep) >= 2:
+            _d[:] = []   # prune: walk at most 2 levels below the folder
+        for f in sorted(files):
+            p, low = os.path.join(root, f), f.lower()
+            if low == "metadata.rtf":
+                out["metadata_rtf"] = True
+            elif low == "video.mp4":
+                out["video"] = {"name": f, "size": os.path.getsize(p)}
+            elif (low.startswith("recording_") and low.endswith(".zip")) or low == "deliverables.zip":
+                try:
+                    with zipfile.ZipFile(p) as z:
+                        ent = [i.filename for i in z.infolist() if not i.filename.endswith("/") and not i.filename.startswith("__MACOSX")]
+                except Exception as e:
+                    ent = ["(unreadable zip: %s)" % type(e).__name__]
+                rec = {"name": f, "size": os.path.getsize(p), "entries": ent}
+                if low == "deliverables.zip":
+                    out["deliverables"] = rec
+                else:
+                    out["recording_zips"].append(rec)
+    return out
+
+
+TASK_LEVEL = {"Domain": "domain", "Main app": "main-app", "Supporting apps": "supporting-apps"}   # task properties, not versioned
+
+
+def local_checks(steps, task_fields=None):
+    res, goal = {}, next((s["value"] for s in steps if s["field"] == "Goal"), "")
+    for f, k in TASK_LEVEL.items():   # task-level fields: run against the task properties, never against Steps rows
+        if task_fields is not None:
+            p = subprocess.run([sys.executable, CHECK, k, "-"], input=task_fields.get(f, ""), capture_output=True, text=True, timeout=60)
+            txt = (p.stdout or p.stderr).splitlines()
+            res[f] = {"line": txt[0] if txt else "dawn-golden ? %s no output" % k, "rc": 1 if p.returncode else 0}
+    for s in steps:
+        keys = GOLDEN.get(s["field"])
+        if s["field"] in TASK_LEVEL or not keys or not s["value"].strip() or s["status"] in ("Approved", "Typed in Studio"):
+            continue
+        lines, rc = [], 0
+        for k in keys:
+            cmd = [sys.executable, CHECK, k, "-"]
+            p = subprocess.run(cmd, input=s["value"], capture_output=True, text=True, timeout=60)
+            txt = (p.stdout or p.stderr).splitlines()
+            lines.append(txt[0] if txt else "dawn-golden ? %s no output" % k)
+            rc = rc or (1 if p.returncode else 0)
+        res[s["field"]] = {"line": " | ".join(lines), "rc": rc}
+    return res
+
+
+def line(r):
+    if "error" in r:
+        return "dawn-sync ERROR " + r["error"]
+    if "tasks" in r:
+        return "dawn-sync %d task(s), %d write(s)%s" % (len(r["tasks"]), sum(t["writes"] for t in r["tasks"]), " (dry run)" if r.get("dry") else "")
+    if "skip" in r:
+        return "dawn-sync skipped: %s" % r["skip"]
+    bits = [str(r.get("task", ""))] + ["%d write(s)" % r.get("writes", 0)] + (["dry run"] if r.get("dry") else [])
+    for k in ("status", "version", "note"):
+        if r.get(k):
+            bits.append("%s=%s" % (k, r[k]))
+    if r.get("checked"):
+        bits.append("golden " + ", ".join("%s %s" % tuple(c) for c in r["checked"][:6]))
+    if r.get("notes"):
+        bits.append("; ".join(r["notes"]))
+    return "dawn-sync " + " ".join(bits)
+
+
+def main(argv):
+    full = "--json" in argv
+    dry = "--dry-run" in argv or "--dry" in argv
+    a = [x for x in argv if x not in ("--json", "--dry-run", "--dry")]
+    flag = ["--dry"] if dry else []
+    if not a or a[0] in ("-h", "--help"):
+        print(__doc__) if a else None
+        a = a or ["all"]
+        if a[0] in ("-h", "--help"):
+            return 0
+    if a[0] not in SUBS:
+        a = ["all"] if a[0] == "all" else ["snapshot", a[0]]
+    if a[0] == "all":
+        r = remote(["all"] + flag)
+    elif a[0] in ("snapshot", "task") and len(a) == 2:
+        r = remote([a[0], a[1]] + flag)
+    elif a[0] == "status" and len(a) == 3:
+        r = remote(["status", a[1], a[2]] + flag)
+    elif a[0] == "recording" and len(a) == 3:
+        r = remote(["recording", a[1], "--facts", "-"] + flag, stdin=json.dumps(scan_dir(os.path.expanduser(a[2]))))
+    elif a[0] == "golden" and len(a) == 3:
+        d = remote(["steps", a[1], a[2]])
+        r = d if "skip" in d or "error" in d else remote(["golden", a[1], a[2], "--results", "-"] + flag, stdin=json.dumps(local_checks(d["steps"], d.get("task_fields"))))
+    else:
+        print("usage: see dawn-sync --help", file=sys.stderr)
+        return 2
+    print(json.dumps(r, indent=1, ensure_ascii=False) if full else line(r))
+    return 1 if "error" in r else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

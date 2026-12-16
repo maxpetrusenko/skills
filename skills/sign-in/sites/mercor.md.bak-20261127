@@ -1,0 +1,8 @@
+# mercor (Okta FastPass -> Studio)
+
+- Host: uniclaw, Brave.
+- Start: https://c-mercor.okta.com/ (do not reuse pasted /oauth2/v1/authorize links; single-use PKCE).
+- Okta screen: click "Sign in with Okta FastPass". Max gets a push on his phone and approves. Ping him, wait up to 3 min.
+- Okta dashboard: click the "Studio" app tile. It may open a new tab; follow it.
+- Studio sign-in: click "Sign in with Okta FastPass" again. No email, no password (Max 2026-11-16).
+- Done when the Studio dashboard (tasks/worlds view) is visible.

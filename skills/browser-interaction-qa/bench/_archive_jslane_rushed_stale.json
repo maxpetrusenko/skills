@@ -1,0 +1,64 @@
+{
+  "runner": "playwright_jslane",
+  "profile": "rushed",
+  "mode": "compose",
+  "target": "txt-react",
+  "seed": 7,
+  "status": "unsupported",
+  "planned": {
+    "planned_wpm": 89.32,
+    "planned_duration_ms": 238876.43,
+    "iki_mean_ms": 134.35,
+    "iki_sd_ms": 73.82,
+    "chars": 728,
+    "backspaces": 10,
+    "errors_injected": 10,
+    "corrections": 10,
+    "kspc": 1.027,
+    "pauses": {
+      "think": 6,
+      "sentence": 6,
+      "word": 128,
+      "paragraph": 4
+    }
+  },
+  "measured": {
+    "wall_s": 0.0,
+    "achieved_wpm": 0.0,
+    "iki_mean_ms": 0.0,
+    "iki_sd_ms": 0.0,
+    "iki_p95_ms": 0.0,
+    "iki_n": 0,
+    "keystrokes": 0,
+    "keystrokes_per_char": 0.0,
+    "sched_vs_actual_ms": null,
+    "steps": 0,
+    "steps_per_s": 0.0
+  },
+  "page": {
+    "events": 0,
+    "keydown": 0,
+    "keyup": 0,
+    "keypress": 0,
+    "beforeinput": 0,
+    "input": 0,
+    "paste": 0,
+    "paste_events": 0,
+    "isTrusted_true": 0,
+    "isTrusted_false": 0,
+    "final_text": "",
+    "value_len": 0,
+    "exact_match": false,
+    "levenshtein": 728
+  },
+  "artifacts": {
+    "screenshot": "/Users/maxpetrusenko/.hermes/skills/software-development/browser-interaction-qa/bench/results/playwright_jslane__rushed__compose.png",
+    "trace": "/Users/maxpetrusenko/.hermes/skills/software-development/browser-interaction-qa/bench/traces/playwright_jslane__rushed__compose.zip",
+    "events_json": "/Users/maxpetrusenko/.hermes/skills/software-development/browser-interaction-qa/bench/traces/playwright_jslane__rushed__compose.events.json"
+  },
+  "notes": [
+    "synthetic local benchmark session",
+    "all text insertion uses page JavaScript",
+    "TargetClosedError: BrowserType.launch: Target page, context or browser has been closed\nBrowser logs:\n\n<launching> /Applications/Google Chrome.app/Contents/MacOS/Google Chrome --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,AvoidCorsURLLoaderRestartOnRedirect,Translate,AutoDeElevate,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/var/folders/c0/v5b5yl493dg0tnjh6l0knrlr0000gn/T/playwright_chromiumdev_profile-bgqqY1 --remote-debugging-pipe --no-startup-window\n<launched> pid=20381\nCall log:\n  - <launching> /Applications/Google Chrome.app/Contents/MacOS/Google Chrome --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,AvoidCorsURLLoaderRestartOnRedirect,Translate,AutoDeElevate,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/var/folders/c0/v5b5yl493dg0tnjh6l0knrlr0000gn/T/playwright_chromiumdev_profile-bgqqY1 --remote-debugging-pipe --no-startup-window\n  - <launched> pid=20381\n  - [pid=20381] <gracefully close start>\n  - [pid=20381] <kill>\n  - [pid=20381] <will force kill>\n  - [pid=20381] exception while trying to kill process: Error: kill EPERM\n  - [pid=20381] <process did exit: exitCode=null, signal=SIGABRT>\n  - [pid=20381] starting temporary directories cleanup\n  - [pid=20381] finished temporary directories cleanup\n  - [pid=20381] <gracefully close end>\n"
+  ]
+}

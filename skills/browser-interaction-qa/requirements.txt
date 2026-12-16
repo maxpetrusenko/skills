@@ -1,0 +1,5 @@
+playwright>=1.40
+selenium>=4.20
+websocket-client>=1.7
+numpy>=1.26
+pytest>=8.0

@@ -1,0 +1,14 @@
+#!/bin/bash
+# dawn-gate pre <script.md> | post <video.mp4|recording.zip> [--script S] [--local]
+# Wrapper around the task review gate. The real file stays in place so its autoqc_sim and thresholds paths resolve.
+# First output line = Skill proof: "dawn-gate <mode> ✓ PASS (...)" or "dawn-gate <mode> ✗ FIX (...)", then the full report.
+# Exit 0 = no FIX, 1 = a FIX (blocking), 2 = gate missing or no verdict. Override source dir with DAWN_GATE_DIR.
+D="${DAWN_GATE_DIR:-/Users/maxpetrusenko/dawn-voicecue/task/review}"
+[ -f "$D/dawn_gate.py" ] || { echo "dawn-gate ✗ missing $D/dawn_gate.py"; exit 2; }
+out=$(python3 "$D/dawn_gate.py" "$@" 2>&1); rc=$?
+v=$(printf '%s\n' "$out" | grep '^VERDICT:' | tail -1 | sed 's/^VERDICT: //')
+if [ -z "$v" ]; then echo "dawn-gate ${1:-?} ✗ NO VERDICT (rc=$rc)"; printf '%s\n' "$out"; exit 2; fi
+case "$v" in PASS*) m="✓";; *) m="✗";; esac
+echo "dawn-gate ${1:-?} $m $v"
+printf '%s\n' "$out"
+exit $rc

@@ -1,0 +1,14 @@
+# Monitor-change samples (Dec 2026)
+
+## 2026-12-07 13:22 EST — `queue_total_count` 619→621, status ok
+
+- Verdict: NOT an app failure; the +2 is a normal publish+queue cycle. Row 1151 (`5ba98bf9`, x-like @WatcherGuru QT) published X 18:00:34Z / LinkedIn 18:00:39Z; row 1152 (`4e446057`, x-like @ai_for_success) scheduled 20:00Z, both targets pending. Count 621 == DB x-like rows; 619 == rows through 1150. The previous clean sample was the 12:36 EST tick; the 17:57Z pair was the change, and this run was late-dispatched at 13:20.
+- Health: 200 in 0.66s (dns 2ms / connect 126ms / tls 322ms / ttfb 663ms), integrity ok, 4/4 schedules drift 0, token refresh 1 refreshed/0 failed; queue 621 total / 1 scheduled / next 20:00Z. Container `sha-0a137f74` == origin/main HEAD, started 12-06T04:57Z, restarts 0, healthy.
+- **Real failure the monitor missed:** row 1150 (`1f0d21c6`, @kimmonismus 50-physics-problems post, 14:00Z slot) is `partial_failure`: X target failed after 1.7s with `Media upload failed: HTTP 500 {"code":131}`; LinkedIn published 14:00:33Z. Only failed target in 14 days; only `Media upload failed` row in the DB. The asset is a valid 116 KB 673×644 progressive JPEG (R2 200), so the 500 was transient X-side. No X retry exists.
+- Pending content: row 1152 is a 503-char near-rewrite of @ai_for_success's cognitive-overload post; it reproduces the source's own "started 5:30 AM / by 9 AM mentally drained" anecdote in Max's first person, no attribution. The lane accepts near-verbatim for liked posts, but this is a content decision before 20:00Z.
+- Separate today: 11 AM brand lane failed `No stories with image` (15:00Z); 1 PM failed `caption:hold: rater HOLD after 4 round(s)` (17:00Z, first `caption:hold` in the DB). Zero brand posts today; 3 PM due 19:00Z.
+- Monitor defect: lifetime `queue_total_count` in the hashed `status:ok` output wakes the job on every publish/queue cycle; `post_detail` is a stub; nothing reads `post_targets`, so the 14:00Z partial publish never alerted. Recommend dropping lifetime count from the hash and adding failed-target / `scheduledCount` / publish-age checks.
+
+## Standing lesson
+
+A failed `post_target` is invisible to health and the monitor: `xLikedAutopost.latestRun.status` reflects only the drafting run, so a `partial_failure` post can have one platform published and another `failed` while the run is `completed`. Always query `post_targets` for `status not in ('published','pending')` in the last 24h before declaring a count alert benign, and attribute every count change to rowids first.

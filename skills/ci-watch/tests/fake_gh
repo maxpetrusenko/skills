@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Fake gh. Fixtures in $FAKE_GH_DIR: <key>.<n>.json|txt, advancing per call, last repeats.
+Keys: pr_view, pr_checks, run_view, api, log. 'error' file => exit 1 with stderr."""
+import os, sys, glob
+d = os.environ["FAKE_GH_DIR"]
+a = sys.argv[1:]
+if os.path.exists(d + "/error"):
+    sys.stderr.write(open(d + "/error").read()); sys.exit(1)
+if os.environ.get("HTTPS_PROXY", "x") != "":
+    sys.stderr.write("proxy not cleared\n"); sys.exit(1)
+key = {"pr view": "pr_view", "pr checks": "pr_checks", "run view": "run_view"}.get(" ".join(a[:2]))
+if a[0] == "api":
+    key = "api_rules" if ("/rules/branches/" in a[1] or "/protection" in a[1]) else "api"
+    if key == "api_rules" and not glob.glob("%s/api_rules.*" % d):
+        sys.stderr.write("HTTP 403"); sys.exit(1)
+if key == "run_view" and "--log-failed" in a: key = "log"
+if key is None: sys.stderr.write("unsupported " + " ".join(a)); sys.exit(1)
+cf = "%s/count.%s" % (d, key)
+n = int(open(cf).read()) if os.path.exists(cf) else 0
+open(cf, "w").write(str(n + 1))
+files = sorted(glob.glob("%s/%s.*" % (d, key)))
+if not files: sys.stderr.write("no fixture " + key); sys.exit(1)
+sys.stdout.write(open(files[min(n, len(files) - 1)]).read())

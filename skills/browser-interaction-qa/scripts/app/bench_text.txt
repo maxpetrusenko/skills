@@ -1,0 +1,4 @@
+The workshop list still needs a sorted view by signup date, and the door volunteer wants a printed copy.
+Week two added five new people and five payment updates, so the import has to match on email before it creates anything.
+
+Both totals have to agree with the CSV before I hand the file over.
