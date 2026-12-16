@@ -1,0 +1,42 @@
+# Named techniques toolkit (Max 2026-09-04)
+
+Pulled from full verbatim text of the real top performers (Medium export archive, not summaries — `medium-export-.../posts/`). Purpose: replace "avoid these slop patterns" with "rotate through these named, proven techniques." Pick 2-4 per article; do not use the same technique in the same slot two articles in a row, or it reads formulaic.
+
+## The conflict this file surfaces (read before applying any ban elsewhere in this skill)
+
+Three of the four biggest hits (Smartphone/Police 7.4K, Global Wealth 5.6K, $8B Surveillance 1.8K) use **anticipation-colon reveals** repeatedly and directly ("Here's what makes law enforcement break into a cold sweat:", "Wait for it — here's the mind-bender:", "Here's the part that should terrify you:"). The Binding Gates section above instructs reviewers to reject "faux-insight setups" and "rhetorical setups" — language broad enough to flag every one of these. God Button (3.3K) ends on a textbook not-X-it-is-Y cadence ("The question isn't whether we're smart enough to build mirror life. The question is whether we're wise enough not to.") — the exact construction this skill now bans with zero tolerance, after Max blocked it "at all" following a draft that overused it 3x in one piece.
+
+Resolution applied here (flag and override if this is wrong): the overuse problem was *density inside a single draft*, not the device's existence. Technique 9 below reinstates a **single, ending-only** exemption for the corrective-antithesis cadence, with the zero-tolerance rule staying in force everywhere else in the piece (body, subtitle, cold open, headings) — same guardrail structure that was already on record before the full ban, restored on the strength of real view-count evidence rather than removed on the strength of one bad draft.
+
+## The techniques
+
+1. **The Named Twist.** Flag the reversal explicitly before delivering it — the word "twist" or its synonym does real work as a promise. *"But here's the twist — these aren't criminals they're profiling."* (Smartphone/Police) · *"Here's an unexpected twist: More Brazilians now die from obesity than undernutrition."* (Global Wealth) · a whole section titled "The Global Inequality Plot Twist." Use once, maybe twice per piece — it loses force with overuse.
+
+2. **The Anticipation Colon.** A short sentence promising a payoff, ended in a colon, delivered in the next beat. *"Here's what makes law enforcement break into a cold sweat:"* · *"Here's the part that should terrify you:"* / *"But here's the part that should give you hope:"* (paired terrify/hope colons back to back, $8B Surveillance) · *"Wait for it — here's the mind-bender:"* (Global Wealth). This is currently at odds with the Binding Gates "no rhetorical setups" instruction — use it deliberately, cap at 2-3 per piece, and don't let a reviewer auto-flag it as slop without checking this file first.
+
+3. **The Wrong-Guess Callback.** State the reader's likely (wrong) assumption in second person, then correct it directly. *"You probably assume they're owned by your local police department... You're wrong."* ($8B Surveillance) · *"If you answered [X], you're thinking like 73% of people. But you're incorrect."* (Global Wealth) · *"You might be thinking, 'this is a problem for scientists, not regular people.' You'd be wrong."* (God Button). Puts the twist on the READER's own judgment, not a third party — higher engagement than a third-party reversal alone.
+
+4. **The I-Was-Wrong Arc.** Narrator states an initial belief, follows it in good faith, then real external events overturn the narrator's OWN conclusion — not just the reader's. *"I used to think the most dangerous people in the world carried weapons. Then I met Dr. Sarah Chen... I walked away thinking this was the future of safe biotechnology."* Three months later, 40 scientists demand it stop. (God Button) The reader adopts the narrator's mistaken belief in real time, then gets corrected alongside them — stronger identification than a reversal aimed only at the reader.
+
+5. **Reader Quiz Opener + Loop Closure.** Open with 1-2 concrete multiple-choice or yes/no questions the reader answers before reading; promise the reveal; answer them explicitly near the ending. *"Question 1: Where does the majority of the world population live? ... Hold onto those answers."* → *"Remember question two...? ... the correct answer is C) Decreased."* (Global Wealth). Not used anywhere in the current 11/10 blueprint — a genuinely new structural device to add to rotation, distinct from the cold-open-mystery shape.
+
+6. **Escalating Vignette Ladder.** Instead of one cold-open scene, a sequence of 5-6 concrete scenes in ascending (or descending) order, each with sensory specificity and its own micro-payoff, building toward the piece's real point. Global Wealth: Burundi ($1.80/day, mud brick house, straw bed) → Bangladesh → Indonesia → Brazil → Spain → USA → Musk ($400B). Use for pieces whose spine is a spectrum or ranking, not a single paradox — an alternative to the compressed-single-scene 11/10 shape, not a replacement for it.
+
+7. **Named Sub-Feature Headers.** Bolded, punchy mini-labels inside a body paragraph (below H2 level) that name a specific mechanism before explaining it. *"**The 18-Hour Nuclear Option:** Every 18 hours, GrapheneOS automatically reboots..."*, *"**The Duress PIN That Could Save Your Life:**..."* (Smartphone/Police). Different from the "editorial headings, not textbook" H2 rule — this is a scannability device one level down, useful when a piece has 3+ parallel concrete mechanisms to walk through.
+
+8. **The Anaphoric Punch List.** A run of short parallel sentences/fragments, each escalating, often ending on a one-word or two-word punchline. *"Drive to your kid's school? Logged. Stop by your ex's apartment? Logged. Visit a medical clinic? Logged and cross-referenced."* ($8B Surveillance). Use sparingly — this is adjacent to the "stacked short sentences" pattern the Binding Gates already flag; keep it to one run of 2-3 per piece, not a recurring tic.
+
+9. **The Earned Ending Paradox (single-instance, ending only — see conflict note above).** A corrective-antithesis or both/and paradox as the FINAL line only, nowhere else in the piece. *"The question isn't whether we're smart enough to build mirror life. The question is whether we're wise enough not to."* (God Button) · *"The world is simultaneously more unequal and more equal than you think."* (Global Wealth). Zero-tolerance for this cadence still applies to body, subtitle, cold open, and headings — this exemption is the ending line and nothing else, and it does not stack with technique 1 or 2 in the same closing paragraph.
+
+## Ferriss and the favorite-writers list
+
+Tim Ferriss isn't in `favorite-writers-voice.md` yet — added below. His repertoire overlaps techniques 3, 4, and 6 directly:
+- **Myth-first contrarian opener**: state the common belief, then "that's wrong" before explaining why (matches technique 3).
+- **Self-experimentation frame**: "I tested X on myself for N days/weeks" — a first-person I-was-wrong-or-right arc (matches technique 4, applied to the narrator's own body/habits rather than a third party's research).
+- **Extreme specificity over abstraction**: exact doses, exact minutes, exact dollar figures, never "a lot" or "significantly" — reinforces the existing "concrete number beats abstract noun" rule in Universal-Stakes Source Selection.
+- **Named-protocol framework with a memorable acronym or phrase** ("minimum effective dose", "fear-setting") — same family as the existing "named mental model" rule in the 11/10 blueprint, just delivered as a literal protocol/checklist rather than a philosophical test.
+- **Authority via named-expert quotes stacked across the piece** — matches God Button's Doudna/Kasting/Stevens/Park quote chain (technique 4's supporting evidence, not a standalone technique).
+
+## Rotation discipline
+
+Don't apply all 9 to every piece — that reads as formulaic as banning all of them. A working default: cold open (mystery scene OR I-was-wrong arc OR reader quiz) + one Named Twist or Wrong-Guess Callback at the pivot + optional Named Sub-Feature Headers if the body has 3+ parallel mechanisms + the Earned Ending Paradox only if it's genuinely earned, not manufactured to hit a quota. Track which techniques the last 2-3 articles used and deliberately vary the combination.

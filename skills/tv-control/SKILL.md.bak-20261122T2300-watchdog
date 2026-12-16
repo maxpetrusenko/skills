@@ -1,0 +1,66 @@
+---
+name: tv-control
+description: Fast safe control of Max's living-room Toshiba Fire TV from the Mac mini (maxiclaw). Use for "tv on", "turn off the tv", "volume up/down/set", "mute", "play on tv", "watch on tv", "open netflix", "open youtube on the tv", "pause the tv", "tv status", "switch tv input", "tv screenshot".
+---
+
+# tv-control
+
+Wrapper: `tv <cmd>` (in ~/bin) calls `~/.agent-fleet/bin/tvctl`. Run these on maxiclaw only.
+
+## Read first
+
+- Max may be watching. Do not run any command on the real TV unless the task asks for it. If Max said to stop, run nothing, not even `status`.
+- Never reboot, factory reset, install APKs, run `pm`, or write `settings`. tvctl refuses these, including through `key` and `raw`.
+- Always go through the adb relay 127.0.0.1:15555 (launchd com.max.tv-adb-relay). macOS blocks adb to the LAN directly. If the relay is down, tvctl says so. Do not restart it unless Max says to.
+- HOME owner is dumbtv (`~/.agent-fleet/state/tv-home-owner`). After any test, leave the TV on dumbtv or on the app Max was using.
+- `off` is standby (KEYCODE_SLEEP), not power-off. The TV deep-sleeps with Wi-Fi off; `on` sends Wake-on-LAN and waits (about 10 s).
+- No polling loops, no sleeps in the calling agent. tvctl has its own bounded waits.
+
+## Commands
+
+    tv on | off | wake | status [--json]
+    tv home | back | pause | play | playpause | mute
+    tv vol up [n] | vol down [n] | vol get | vol set <0-100> [--force]
+    tv open <app>          netflix youtube(SmartTube) youtube-amazon prime hbo vlc settings dumbtv firetv-home
+    tv play youtube "<query>"   search in SmartTube, press the first result (about 8 s)
+    tv watch <youtube url|id>
+    tv input hdmi1|hdmi2|hdmi3
+    tv screenshot [path]
+    tv key <KEYCODE_NAME>
+    tv raw "<read-only shell>"
+
+Legacy subcommands still work: wol, board, session, home dumbtv|firetv|status, play "<query>".
+
+## Notes
+
+- `status` prints one line: tv awake/asleep/unreachable, foreground app, HOME owner, volume, watchdog, relay. `--json` for scripts.
+- Volume goes to the soundbar over HDMI ARC/CEC (level 0-100, read from the TV's ARC stream index, which follows CEC Report Audio Status 0x7A). `vol set` reads the level, steps with volume keys (cap 40 keys, 60 s), then verifies. Targets above 60 need `--force` (env TVCTL_VOL_MAX).
+- Exit codes: 0 ok, 1 failed, 2 usage, 3 refused or app not installed, 4 TV asleep or relay down. Asleep message: "run tv on".
+- Every command is logged with its latency in `~/.agent-fleet/logs/tvctl.log`.
+- firetv-home is not installed on the TV right now, so `open firetv-home` exits 3. `open prime` resolves com.amazon.firebat at run time and has not been live-checked.
+- Screenshots of DRM video can come out black.
+- Home Assistant has no media_player entity for the TV or soundbar (checked 2026-11-22), so adb is the only backend.
+
+## Examples
+
+    tv on && tv open netflix
+    tv vol set 20
+    tv watch dQw4w9WgXcQ && tv pause
+    tv play youtube "bluey full episode"
+    tv status --json
+
+## Latency
+
+Measured over the relay on 2026-11-22 (TV awake, video playing), before the stop order:
+
+| step | time |
+|---|---|
+| `adb shell echo` (CLI, persistent adb server) | 32-38 ms |
+| `adb shell dumpsys power/window` greps (CLI) | 65-110 ms |
+| persistent `adb shell` stdin loop (daemon idea) | 34-55 ms echo, 91-171 ms dumpsys: no gain, not built |
+| `input keyevent` on the device | 1.6-2.2 s each (Java startup on the TV) |
+| `am start` on the device | 1.7-2.2 s |
+
+So status/vol get/screenshot should be under 0.3 s, but any key press or app start costs about 2 s on this TV, not under 1 s. A faster path (`cmd activity start`, set `TVCTL_FAST=1`) is coded but untested.
+
+Per-command p50/max table: pending, live tests wait for Max's go.

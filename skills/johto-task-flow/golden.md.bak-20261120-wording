@@ -1,0 +1,73 @@
+# Golden examples (Studio fields)
+
+ZLC 61qi0zlc ACCEPTED 2026-11-18 (after review 2). First fully accepted golden example (Create, Enterprise, Interactive). Final Notion Run 14 texts below.
+
+Read the section for the field you are drafting. Voice: lowercase engineer, plain words, no AI tells. Examples are voice and shape references, never fact templates. No dashes, no numbers or first/second/third in Decision Points.
+
+Sources (2026-11-17, uniclaw research/studio_reports): 61qi0zlc (ZLC, healthchecks) = only task with reviewer feedback; reviewer called it "a clean task" and passed every field except Task Success. 64xhd72f (72F, linkding) = Max's length bar, not yet reviewed. ZLC was accepted 2026-11-18 after review 2; 72F is still unreviewed. AutoQC notes below came from stale runs but show the rules it applies.
+
+## Opening Prompt
+ZLC (ACCEPTED final): we take the db boxes down every sunday night for backups and healthchecks spams everyone every week. need a way to set a weekly quiet window per check so it doesnt alert during it
+72F: we are opening our linkding to the whole team next week, about 40 people with scripts that sync bookmarks into it all day. stand it up here with a few real users and hammer the api the way those scripts would, then tell me what actually breaks or gets lost, with numbers.
+Shape: one or two sentences, real situation first (who, why now), then the ask. Execute style, no please/can you. Never name the fix (AutoQC flagged 72F's old prompt: "names the exact fix").
+
+## High-Level Task Goal
+ZLC V3 (ACCEPTED final, Max 2026-11-18, after reviewer Review 2):
+our checks alert every week during planned downtime. we want a weekly quiet window per check so alerts stay off inside it and work normally outside it.
+set a weekly window per check (day, start, end, timezone)
+no alerts while the window is on
+if the check is still down when the window ends it alerts then
+a recovery that happened inside the window is still sent once it ends
+windows show in the ui and the api
+must not change how checks with no window alert
+must not send a held alert twice
+Shape: 1-2 sentences of goal in team voice, then 4-5 checkable pass/fail lines, then 2 "must not" lines. Every subtask line (pass/fail and must-not) starts with "* " (Max 2026-11-19: Studio's markdown box keeps "* " lines as a list; plain lines can merge). The opening goal sentence has no "* ". Goal is meaningfully short: every line earns its place, no hard word cap. Assess/Operate: name every expected finding or check explicitly ('it must discover that ...' or pass/fail lines); accepted Assess goals median ~206 words. File refs: optional, only verified at the pinned commit (weak plus for Assess, wrong paths penalized).
+Review 2 rule (ZLC): the problem behind Task Success 3 must sit inside the goal. Add the general outcome it breaks (here "a recovery inside the window is still sent"), never the exact repro (no "pause"). Must-nots: existing behaviour unchanged for the untouched case, no double send / no data loss.
+Rejected by AutoQC: goal that restates the prompt; bullets with no checkable pass/fail; empty field. AutoQC "goal adds X not in the prompt" is Minor: keep the line when the reviewer asked for it.
+
+## Decision Points
+ZLC (ACCEPTED final), one line per decision:
+when the window ends: a weak fix just drops alerts during it, a strong one alerts at the end if the check is still down.
+time: weak uses server time, strong uses the check timezone and handles windows past midnight.
+reach: weak only blocks email, strong covers every channel and shows it in the api.
+Shape (fixed by Max): "<what is decided>: weak ..., strong ..." one line each, newline between, no numbers, no first/second/third, no bullets. aim <=90, soft.
+Rejected by AutoQC: generic decisions that fit any repo; "first is... second is..." framing (72F style is the old shape, do not copy it); text cut off mid-word.
+
+## Difficulty & Codebase Understanding
+ZLC (ACCEPTED final):
+healthchecks is a self hosted cron job monitor. jobs ping a url, missed pings mark the check down and trigger alerts through email, slack, webhook and other channels.
+sendalerts.py sends notifications from Check flips in api/models.py. settings are handled in api/views.py and front/views.py, with reminders in accounts/models.py. the tricky part is keeping the window consistent across channels, timezones and midnight. fixing one notification path misses the others.
+Shape: 2 short paragraphs. P1 what the repo is and how it works. P2 real file names, how the pieces connect, then one sentence on why it is hard (mechanism, not "complex"). aim <=135, soft.
+Rejected by AutoQC: overview that omits the mechanism; empty field.
+
+## Validation Notes
+72F (about 100w, Max's bar):
+first turn stood linkding up, seeded 40 users and ran the sync load for an hour, but wrote nothing up. then 3 follow-ups pointed out things i saw go wrong: the list call returned every row with no limit cap, there were still no numbers from the run, and its write-up said 26-46% duplicates when its own raw data showed 84% on one account. it addressed each: acknowledged the missing cap, gave a full report (23% locked db errors with 40 scripts, IMMEDIATE fixed them, re-posting an existing url blanks its notes and tags), and corrected duplicates to 74-85%. repo untouched.
+ZLC (ACCEPTED final):
+first turn built the quiet window with tests. then 3 follow ups caught bugs i saw: the api ignored the check timezone, a back up email still went out inside the window, and a wed 22:00 to 04:00 window stayed quiet for almost a week. the reminder email doesnt count, it flagged that itself. the deploy test and report filter were extra asks, not corrections.
+still missed: pause a check while its recovery alert is held and the up alert never sends. repro: down check, window sun 22:00 to mon 04:00, ping at 23:00, pause, run sendalerts after 04:00.
+Shape: prose, no labeled lines (no "turn 1:", "t2:"). What turn 1 did, then the counted follow-ups as symptoms seen, what it fixed, what you did not count. aim <=120, soft. End with "still missed: <the proven problem>" or "still not done:" and a real leftover.
+Rejected: ZLC ended with "the dialog layout was never checked in a real browser" and the reviewer said that alone is not a notable problem. 139w ZLC notes were too long.
+
+## Notes for the Reviewer
+ZLC (ACCEPTED final): related upstream: #926 planned down time (closed as not planned, the owner suggested pausing checks or using cron schedules) and #451 snooze mode (open, only describes the idea). neither has a fix or a repro.
+Shape: aim <=80, soft, links or issue numbers with one clause each, only facts a reviewer can check. No sales, no restating the task.
+
+## Task Success and Steering
+ZLC ACCEPTED final: Task Success "3. it got there, but the timezone, recovery email and same day window bugs each needed me to point them out." (rubric 3 - Completed, but highly inefficient or non-optimal, with notable problems; backed by the still-missed pause bug in Validation Notes); Steering "2. i had to point out each gap, it only fixed what i reported." (rubric 2 - Frequent input); Claude minutes 47.
+Reviewer verdict: Steering 2 accepted (3 real follow-up bugs, reminder emails correctly not counted). Task Success 3 rejected: all bugs were fixed by the end, 1,885 tests passed, deployed email check worked, so the bugs support steering, not a low final score.
+Shape rule: TS 3 needs a notable problem that is still in the FINAL state plus steps that show it. If none exists, TS is 4+, which does not pass for Enterprise, so the task must be harder (leave something unfixed; enterprise TS4 is 0/233). Steering counts only follow-ups that reported a seen failure, not extra asks.
+
+## High-Level Task Goal format (Max 2026-11-18)
+General goal in team voice: the situation plus the outcome wanted, not the fix. Then must-do lines, each checkable pass/fail; include the general outcome behind any TS3 problem, never the repro. Then must-not lines: untouched behaviour unchanged, no double send / data loss style. Goal is meaningfully short: every line earns its place, no hard word cap. Assess/Operate: name every expected finding or check explicitly ('it must discover that ...' or pass/fail lines); accepted Assess goals median ~206 words. File refs: optional, only verified at the pinned commit (weak plus for Assess, wrong paths penalized). Word count and prompt overlap are soft warnings only.
+Example 1 (ZLC): see the ZLC V3 goal under "## High-Level Task Goal" above.
+Example 2 (72F):
+a final report on linkding under 40 users syncing on the same cron minutes, every failure mode with a measured number and the code behind it.
+* each failure mode reported with a number: error rate, item count, or timing gap
+* must not call it done while a known failure is left out of the final report
+
+## Why it passed (ZLC 61qi0zlc)
+- TS3 rests on a problem still present in the final state, with repro steps, and that problem is inside the goal.
+- Steering 2 counted only seen-wrong follow-ups; the self-flagged reminder emails and extra asks (deploy test, report filter) were not counted.
+- The goal covers what Task Success is scored on (recovery inside the window is still sent).
+- The Notes for the Reviewer disclose the related upstream issues (#926, #451).

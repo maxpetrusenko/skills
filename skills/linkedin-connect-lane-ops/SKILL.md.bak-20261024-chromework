@@ -1,0 +1,43 @@
+---
+name: linkedin-connect-lane-ops
+description: Use when running the LinkedIn connect cron lane.
+version: 1.0.0
+author: Hermes Agent
+license: MIT
+metadata:
+  hermes:
+    tags: [linkedin, cron, connect, engagement]
+    related_skills: [linkedin-dm-lane-ops, linkedin-hiring-posts-lane-ops, linkedin-own-post-replies-lane-ops]
+---
+
+# LinkedIn Connect Lane (engagement) Operations
+
+## When to Use
+- Running the daily "connect" engagement lane cron on the mini (send connection requests to 2nd-degree targets).
+- Debugging connect sends or verification in the li-p3 browser.
+
+## Environment
+- Chrome clone chrome-p3 on CDP 9333; agent-browser session li-p3. Open your own tab labeled `engage-connect`; close it at the end; never touch other tabs.
+- Prompt/gate/state: `~/.hermes/scripts/linkedin_engage_context.py` (lane connect; wrapper `linkedin_connect_daily.py`). Caps 20/day, 80/week; counts only verified rows in `state/linkedin-engage/connect.jsonl`.
+- Record every attempt: `record connect --action connect --url ... --name ... --headline ... --verified true|false`. Unverified rows do not count toward caps; every connect row feeds the skip list.
+- STOP files `state/linkedin-lane.STOP`, `state/linkedin-connect.STOP` checked before each action; randomized pause between actions via `wait 20000-60000` (agent-browser wait, no shell sleep).
+
+## Send + verify flow (proven)
+- Helper script: `~/.hermes/scripts/linkedin_connect_send_one.sh <profile_url> <Name token>` does open -> click -> dialog -> reload -> Pending check and prints markers (VERIFIED_OK / VERIFY_FAIL / NO_CLICK / NO_SEND_BUTTON).
+- Top-card path: click the visible element with aria `Invite <Name> to connect`.
+- Fallback path: if no top-card invite, open the "More" menu (visible button) and click the visible `Connect` menu item. Follow-primary profiles route connects here. No Connect anywhere = skip (profile disables invites).
+- Dialog lives in `#interop-outlet` shadowRoot; snapshot refs go stale there. Click only VISIBLE buttons (getBoundingClientRect width/height > 0); hidden duplicate "Send without a note" nodes silently no-op.
+- Success marker on fresh reload: aria `Pending, click to withdraw invitation sent to <Name>` (2-3 duplicate nodes normal, hidden ones ignored). Cross-check source of truth: `linkedin.com/mynetwork/invitation-manager/sent/` (Withdraw-labeled list shows name + Sent time).
+
+## Pitfalls
+- `/mynetwork/grow/` no longer always carries a "People you may know" module (seen 2026-10-23: only Invitations, people who viewed your profile, and "People who are hiring for your role" whose modal cards are Follow-only, aria `Follow <Name>`, no Invite button). The PYMK feed now sits at `/mynetwork/catch-up/all/`. The lane forbids navigating off grow, so a run with zero picks there is a valid, non-blocker outcome: record nothing, close the tab, report 0 sends plus the surface note. Do not record a blocker (no LinkedIn warning) and do not retry.
+- Distinguish surface exhaustion from restriction: blocker helper returns `blocked:false` and the page has no skeletons/banners => simply no eligible cards.
+- Stale hidden dialog buttons persist in the shadow root across SPA navigations: always visibility-filter before clicking, or the click is a silent no-op.
+- Warning scans can false-positive on ordinary page text: a post containing the word "restricted" tripped the regex; check the context around the match. Real signals: "weekly invitation limit", "unusual activity", checkpoint/CAPTCHA, restriction notices.
+- People-search results DOM (2026) uses hashed classes; extract per profile: nearest ancestor whose text is < ~900 chars; primary cards show "2nd" plus a Connect/Follow/Pending state.
+- Skip: Pending, Message (already connected), follow-only with no Connect, sales/MLM/web3/crypto, low-relevance geos.
+- On any real LinkedIn notice or two repeated action failures: stop, record a blocker via the engage context tool (blocker line is also the final line of the report), close the tab.
+
+## Candidates
+- People search, 2nd degree only: `search/results/people/?keywords=...&network=%5B%22S%22%5D` (e.g. "recruiter AI engineers", "founder AI agents", "forward deployed engineer", "hiring manager AI").
+- Prefer recruiters and hiring managers at AI/agent/dev-tool companies, AI startup founders, forward-deployed/AI engineers.

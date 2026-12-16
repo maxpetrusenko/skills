@@ -1,0 +1,108 @@
+{
+  "evo_root": "/Volumes/EVO 990 4TB/mercor/dawn",
+  "inbox": "/Volumes/EVO 990 4TB/mercor/dawn/inbox",
+  "notion_page": "42f272b5-6797-8155-b036-c030be932358",
+  "ntn": "/Users/maxsmacmini/.local/bin/ntn-ssh",
+  "extensions": [
+    ".mov",
+    ".mp4",
+    ".mkv",
+    ".webm",
+    ".crdownload",
+    ".rtf",
+    ".txt",
+    ".md",
+    ".json"
+  ],
+  "video_extensions": [
+    ".mov",
+    ".mp4",
+    ".mkv",
+    ".webm"
+  ],
+  "name_globs": [
+    "Narration - Task *"
+  ],
+  "keyword_regex": [
+    "^dawn($|[-_. ])",
+    "^mercor$",
+    "^handbook($|[-_. ])",
+    "^golden($|[-_ ]set)",
+    "^dawn-proof$"
+  ],
+  "skip_git_repos": true,
+  "exclude_name_globs": [],
+  "hosts": {
+    "mini": {
+      "roots": [
+        {
+          "path": "~",
+          "depth": 4
+        },
+        {
+          "path": "~/Downloads",
+          "depth": 6
+        },
+        {
+          "path": "/tmp",
+          "depth": 4
+        }
+      ],
+      "exclude_paths": [
+        "~/.agent-fleet",
+        "~/Projects",
+        "~/Library",
+        "~/dawn-voicecue",
+        "/tmp/claude-501",
+        "/private/tmp/claude-501"
+      ]
+    },
+    "uniclaw": {
+      "roots": [
+        {
+          "path": "~/Downloads",
+          "depth": 6
+        },
+        {
+          "path": "~/Desktop",
+          "depth": 5
+        },
+        {
+          "path": "~/dawn-proof",
+          "depth": 8,
+          "all_files": true
+        },
+        {
+          "path": "~/Movies",
+          "depth": 6
+        }
+      ],
+      "exclude_paths": [
+        "~/Desktop/webhook-fix",
+        "~/Desktop/Projects"
+      ],
+      "exclude_name_globs": [
+        "Goal.txt"
+      ]
+    }
+  },
+  "pro_excluded_never_touch": [
+    "/Users/maxpetrusenko/dawn-voicecue"
+  ],
+  "notes": "Exclusions: live task working files that must stay on uniclaw for recording (webhook-fix inputs, Goal.txt), any file open by TaskRecorder/Insightful (lsof), files written in the last 120 s are skipped by move. Pro is never scanned; ask Max before touching pro. Edit this file to add per-task exclusions.",
+  "prune_dirs": [
+    "Library",
+    "node_modules",
+    "__pycache__",
+    "venv",
+    "site-packages",
+    "dist",
+    "build",
+    "target",
+    "Pods",
+    "wt",
+    "gate",
+    "go",
+    "Applications"
+  ]
+}

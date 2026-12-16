@@ -1,0 +1,61 @@
+{
+  "runner": "puppeteer",
+  "profile": "rushed",
+  "mode": "compose",
+  "target": "txt-area",
+  "seed": 77,
+  "status": "ok",
+  "planned": {
+    "planned_wpm": 89.32,
+    "text_sha1": "085a432cceb5f54dde83838804a10e1b38dd5ea5",
+    "effective_wpm": 54.71,
+    "planned_duration_ms": 64700.39,
+    "iki_mean_ms": 134.35,
+    "iki_sd_ms": 75.89,
+    "chars": 295,
+    "backspaces": 4,
+    "errors_injected": 4,
+    "corrections": 4,
+    "kspc": 1.027,
+    "pauses": {
+      "think": 2,
+      "sentence": 3,
+      "word": 52,
+      "paragraph": 4
+    }
+  },
+  "measured": {
+    "wall_s": 67.358,
+    "achieved_wpm": 52.55,
+    "iki_mean_ms": 204.35,
+    "iki_sd_ms": 419.99,
+    "iki_p95_ms": 394.2,
+    "sched_vs_actual_ms": 2657.7,
+    "steps": 629,
+    "steps_per_s": 9.34
+  },
+  "page": {
+    "events": 1557,
+    "keydown": 326,
+    "keyup": 326,
+    "keypress": 299,
+    "beforeinput": 303,
+    "input": 303,
+    "paste": 0,
+    "isTrusted_true": 1557,
+    "isTrusted_false": 0,
+    "paste_events": 0,
+    "final_text": "The workshop list still needs a sorted view by signup date, and the door volunteer wants a printed copy.\nWeek two added five new people and five payment updates, so the import has to match on email before it creates anything.\n\nBoth totals have to agree with the CSV before I hand the file over.\n",
+    "exact_match": true,
+    "levenshtein": 0,
+    "value_len": 295
+  },
+  "artifacts": {
+    "screenshot": "/Users/maxpetrusenko/.hermes/skills/software-development/browser-interaction-qa/bench/results/puppeteer__rushed__compose.png",
+    "trace": "/Users/maxpetrusenko/.hermes/skills/software-development/browser-interaction-qa/bench/traces/puppeteer__rushed__compose.json",
+    "events_json": "/Users/maxpetrusenko/.hermes/skills/software-development/browser-interaction-qa/bench/traces/puppeteer__rushed__compose.events.json"
+  },
+  "notes": [
+    "synthetic local benchmark session"
+  ]
+}

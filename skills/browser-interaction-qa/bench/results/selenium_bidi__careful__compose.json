@@ -1,0 +1,68 @@
+{
+  "runner": "selenium_bidi",
+  "profile": "careful",
+  "mode": "compose",
+  "target": "txt-area",
+  "seed": 42,
+  "status": "ok",
+  "planned": {
+    "planned_wpm": 50.49,
+    "planned_duration_ms": 94153.05,
+    "iki_mean_ms": 237.69,
+    "iki_sd_ms": 116.9,
+    "chars": 295,
+    "backspaces": 2,
+    "errors_injected": 2,
+    "corrections": 2,
+    "kspc": 1.014,
+    "pauses": {
+      "think": 3,
+      "sentence": 3,
+      "word": 52,
+      "paragraph": 4
+    },
+    "text_sha1": "085a432cceb5f54dde83838804a10e1b38dd5ea5",
+    "effective_wpm": 37.6
+  },
+  "measured": {
+    "wall_s": 101.034,
+    "achieved_wpm": 35.04,
+    "iki_mean_ms": 280.81,
+    "iki_sd_ms": 138.7,
+    "iki_p95_ms": 677.0,
+    "iki_n": 290,
+    "iki_all_mean_ms": 334.65,
+    "iki_all_sd_ms": 393.69,
+    "keystrokes": 299,
+    "keystrokes_per_char": 1.014,
+    "sched_vs_actual_ms": 6881.4,
+    "steps": 598,
+    "steps_per_s": 5.92
+  },
+  "page": {
+    "events": 1499,
+    "keydown": 299,
+    "keyup": 299,
+    "keypress": 297,
+    "beforeinput": 299,
+    "input": 299,
+    "paste": 0,
+    "paste_events": 0,
+    "isTrusted_true": 1499,
+    "isTrusted_false": 0,
+    "final_text": "The workshop list still needs a sorted view by signup date, and the door volunteer wants a printed copy.\nWeek two added five new people and five payment updates, so the import has to match on email before it creates anything.\n\nBoth totals have to agree with the CSV before I hand the file over.\n",
+    "value_len": 295,
+    "exact_match": true,
+    "levenshtein": 0
+  },
+  "artifacts": {
+    "screenshot": "/Users/maxpetrusenko/.hermes/skills/software-development/browser-interaction-qa/bench/results/selenium_bidi__careful__compose.png",
+    "trace": "",
+    "events_json": "/Users/maxpetrusenko/.hermes/skills/software-development/browser-interaction-qa/bench/traces/selenium_bidi__careful__compose.events.json"
+  },
+  "notes": [
+    "synthetic local-app session; Selenium WebDriver BiDi capability probe",
+    "BiDi input.performActions completed",
+    "timing planned_ms=94153.05 measured_wall_ms=101034.4"
+  ]
+}

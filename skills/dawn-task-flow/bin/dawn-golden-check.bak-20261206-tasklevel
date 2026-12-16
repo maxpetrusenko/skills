@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""dawn-golden-check <field> <file|-> [--goal FILE] [--idea FILE] [--rubric]
+Mechanical golden checks for Dawn Studio fields. Rules: ~/.claude/skills/dawn-task-flow/golden.md
+Output line 1 = Skill proof text: 'dawn-golden ✓ <field>' or 'dawn-golden ✗ <field> G2 no for-whom; ...'. Exit 0 pass, 1 fail, 2 usage.
+Semantic items that code cannot judge print as 'REVIEW' lines (never fail). `all` splits a labelled file (lines equal to a field label)."""
+import re, sys, os, subprocess, zipfile
+
+DOMAIN = "Software Engineering (Brownfield Repos, CI/CD, Cloud & Infra)"
+PRIORITY = """cursor zed intellij pycharm goland clion webstorm rider phpstorm xcode android studio|flutter sdk|dart sdk|jira confluence linear azure devops
+docker desktop|orbstack|podman|lens|freelens|headlamp|gcp console|aws console|azure portal|supabase|vercel|render|sentry|datadog|grafana|splunk enterprise
+datagrip|pgadmin|mysql workbench|mongodb compass|redis insight|beekeeper|bruno|insomnia|hoppscotch|yaak|postman|k6 studio|playwright|cypress|drupal|structurizr playground
+kubernetes|kyverno|wireshark|burp suite|owasp zap|n8n|langflow|ollama|mlflow|weights & biases|jupyterlab|notion|airtable|grist|metabase""".replace("\n", "|")
+PRIORITY = {a.strip() for a in PRIORITY.split("|") if a.strip()}
+# multi-word apps split above on spaces for first row: rebuild explicitly
+PRIORITY |= {"intellij", "pycharm", "goland", "clion", "webstorm", "rider", "phpstorm", "xcode", "android studio", "jira", "confluence", "linear", "azure devops"}
+NOT_MAIN = {"vs code", "vscode", "visual studio code", "terminal", "iterm", "iterm2", "filemaker", "claris", "sec edgar", "pubchem", "courtlistener", "nvd", "ncbi", "uptodate", "coingecko", "geckoterminal",
+            "postgres", "postgresql", "mysql", "mongodb", "redis", "sqlite"}
+LLM_TOOLS = r"chatgpt|openai|claude|gemini|copilot|codex|grok|perplexity|llm"
+PROJ_WORDS = r"\b(mercor|dawn|studio|taskrecorder|insightful|maven)\b"
+SENT = lambda t: [s for s in re.split(r"(?<=[.!?])\s+(?=[A-Za-z0-9\"'(])", re.sub(r"\s+", " ", t.strip())) if s.strip()]
+WORDS = lambda t: len(t.split())
+fails, review, notes = [], [], []
+
+def fail(i, msg): fails.append((i, msg))
+def rv(msg): review.append(msg)
+def has(pat, t): return re.search(pat, t, re.I) is not None
+def items(t):
+    parts = re.split(r"(?m)^\s*(?:\d+[.)]|[-*])\s+", t)
+    return [p.strip() for p in parts if p.strip()]
+def urls(t): return re.findall(r"https?://\S+", t)
+
+def banned_proj(code, t, hard=True):
+    if has(PROJ_WORDS, t):
+        (fail if hard else lambda i, m: notes.append(i + " " + m))(code + "9", "project word (Mercor/Dawn/Studio/TaskRecorder/Insightful) in text")
+    if re.search(r"[—–]", t): notes.append(code + "w dash (em/en dash)")
+
+def minwords(code, t, n, label):
+    if WORDS(t) < n: fail(code + "1", "%s too thin (%d words, min %d)" % (label, WORDS(t), n))
+
+def app_norm(a): return re.sub(r"\s+", " ", a.strip().lower())
+def split_apps(t): return [a for a in re.split(r"[,;\n]| and ", t) if a.strip()]
+def on_list(a):
+    a = app_norm(a)
+    return any(a == p or p in a for p in PRIORITY)
+
+# ---------- idea fields ----------
+def f_domain(t):
+    if t.strip() != DOMAIN: fail("DOM1", "domain must be exactly the assigned domain: " + DOMAIN)
+def f_goal(t, o):
+    banned_proj("G", t)
+    ss = SENT(t)
+    if not 1 <= len(ss) <= 2: fail("G1", "Goal must be 1-2 sentences (found %d)" % len(ss))
+    if not has(r"\bfor (the |our |my |a |an )?[\w -]{2,40}|\b(team|callers?|customers?|users?|clients?|engineers?|analysts?|stakeholders?|reviewers?|operators?|developers?)\b", t): fail("G2", "no 'for whom'")
+    if not has(r"\b(so |so that|need|needs|achiev|reduce|under \d|stop|ensure|without|faster|prevent|lets? |allows?|goal)\b", t) and not has(r"\d", t): fail("G3", "no 'what it achieves' (outcome words or a measurable target)")
+    if not has(r"\b(produce|fix|build|create|set up|migrate|add|configure|debug|profile|refactor|deploy|harden|recover|speed|make|write|ship|implement|resolve|stand up)\b", t): fail("G4", "no 'what you will produce' verb")
+    rv("G5 Goal states produce + for whom + achieves in plain words; does not read as a tool tour or an explainer")
+def f_main(t, o):
+    apps = split_apps(t)
+    if len(apps) != 1: fail("MA1", "exactly one main app (found %d)" % len(apps)); return
+    a = app_norm(apps[0])
+    if any(a == n or a.startswith(n + " ") for n in NOT_MAIN): fail("MA2", "%s is not allowed as main app (not on Priority list / standalone database / editor-terminal)" % apps[0])
+    elif not on_list(a): fail("MA3", "%s not found on Priority App List (post in #dawn-app-requests or pick a listed app)" % apps[0])
+    if has(LLM_TOOLS, a): fail("MA4", "AI assistant as main app")
+    rv("MA5 majority of the recorded workflow takes place in the main app (check phases)")
+def f_support(t, o):
+    apps = split_apps(t)
+    if not apps: fail("SA1", "supporting apps empty (write none if none)"); return
+    for a in apps:
+        if has(LLM_TOOLS, a) and not has("antigravity", a): fail("SA2", "%s is an AI assistant (generative AI in video = send-back)" % a.strip())
+    rv("SA3 each supporting app licence allows commercial and AI-training use; AI assistants disabled; databases only alongside a listed app")
+def f_suggest(t, o):
+    if not t.strip() or has(r"^(none|n/?a|-)$", t.strip()): return
+    for a in split_apps(t):
+        if on_list(a): fail("SUG1", "%s is already on the Priority list, no suggestion needed" % a.strip())
+    rv("SUG2 suggested app has a permissive licence; request also posted in #dawn-app-requests")
+def f_why(t, o):
+    if not t.strip(): return
+    if len(SENT(t)) > 3: fail("WHY1", "keep it to 1-3 sentences")
+    rv("WHY2 explains workflow relevance, not features")
+def f_chain(t, o):
+    if has(r"continues a chain", t):
+        if not has(r"https?://", t): fail("CH1", "'Continues a chain' needs the parent task Studio link")
+        if WORDS(t) < 20: fail("CH2", "'Continues a chain' needs 'How this continues the parent task'")
+    elif not has(r"start of a chain", t): fail("CH3", "must be 'Start of a chain' or 'Continues a chain'")
+def f_starting(t, o):
+    if has(r"\b(from scratch|blank (file|project|repo)|empty (file|project|repo|folder)|new (project|repo)|scaffold)\b", t): fail("SI1", "starting input looks blank or near-empty (not chain eligible)")
+    if not has(r"\b(existing|broken|failing|inherited|half|raw|unfinished|legacy|messy|regress|slow|duplicate|bug|inherit|underway|incomplete)\b", t): fail("SI2", "no sign of messy/unfinished existing work")
+    minwords("SI", t, 25, "starting input")
+    if has(r"\bclean (finished|final)\b", t): fail("SI3", "clean finished deliverable the recording barely changes")
+    rv("SI4 input is the writer's own work / underway project / prepared starting file; PII removed; licence allows use (CC0/MIT/Apache/BSD, not private repo)")
+def f_vision(t, o):
+    minwords("CV", t, 15, "chain vision"); rv("CV2 names a concrete next task that builds on this task's output")
+def f_e1(t, o):
+    banned_proj("E1", t, False)
+    minwords("E1", t, 30, "Expertise 1")
+    if len(re.findall(r"\b(vs\.?|versus|or|instead of|between|rather than|trade-?off|choose|decide|whether)\b", t, re.I)) < 2: fail("E12", "needs expert decisions between named options (vs / or / choose / trade-off)")
+    if has(r"\b(explain(er)?|tutorial|walk ?through|demonstrate how to use)\b", t): fail("E13", "reads as an explainer or tutorial (not accepted)")
+    if has(r"^\W*(import|export|navigat|open|click|set ?up)\w*", t) and not has(r"\b(decid|choos|profil|diagnos|trade)", t): fail("E14", "weak work: setup/navigation/import/export are not expert decisions")
+    if not has(r"\d|\b(latency|lock|limit|index|constraint|budget|deadline|idempot|rollback|migration|timeout|race|schema|queue|retry|cache)\w*", t): fail("E15", "no realistic constraint or technical specifics")
+    rv("E16 (qwypa99b V5 send-back: 'not complex enough (Expertise 1 of 3)') decisions truly need 2+ years: named options, realistic constraints, a check of the result, phases that build")
+def f_e2(t, o):
+    minwords("E2", t, 40, "Expertise 2")
+    if not has(r"\b(because|since|otherwise|if |can |could |fails?|risk|breaks?|silently|misses?|wrong|unsafe|costly)\b", t): fail("E22", "'requires expertise' is not enough: explain WHY (consequences, failure modes)")
+    if has(r"requires (a lot of )?(expertise|experience|knowledge)", t) and not has(r"\bbecause\b", t): fail("E23", "states that it requires expertise without a reason")
+    rv("E24 each reason ties to a decision in Expertise 1 and to 2+ years of experience")
+def f_e3(t, o):
+    minwords("E3", t, 20, "Expertise 3")
+    if not has(r"\b(novice|beginner|someone without|someone might|they might|they would|they let|they only|junior|less experienced|would (miss|fail|ship|assume|trust|retry|overlook)|wouldn'?t|might (miss|assume)|likely)\b", t): fail("E32", "does not say how someone without the experience would fail")
+def f_jc(t, o):
+    its = items(t)
+    if len(its) != 3: fail("JC1", "need exactly 3 anticipated judgment calls, numbered or one per line (found %d)" % len(its))
+    for i, x in enumerate(its, 1):
+        if WORDS(x) < 12: fail("JC2", "call %d too short (%d words)" % (i, WORDS(x)))
+    rv("JC3 each call is a decision with named options and a reason, not a step")
+def f_w1(t, o):
+    ph = re.findall(r"(?im)^\s*(?:phase\s*\d+|\d+[.)])", t)
+    if len(ph) < 3: fail("W11", "need at least 3 phases (found %d)" % len(ph))
+    if not has(r"\b(check|verify|confirm|compare|inspect|validate|assert|test)\w*", t): fail("W12", "no check of the result")
+    if has(r"(?im)^\s*(phase\s*\d+[.:)]?\s*)?(export|navigate|open|set ?up|install)\w*\b[^.]*\.?\s*$", t): fail("W13", "a phase that is only setup/navigation/export")
+    rv("W14 later phases build on earlier ones; setup, navigation and exporting are not phases; main app carries the majority of the work")
+def f_w2(t, o):
+    minwords("W2", t, 40, "Workflow 2")
+    if not has(r"\b(then|after|harder|builds?|next|once|before|only then|depends)\b", t): fail("W22", "no rising complexity (what gets harder and why)")
+def f_w3(t, o):
+    minwords("W3", t, 30, "Workflow 3")
+    if not has(r"\d", t): fail("W32", "no concrete limit or number (time, size, percentage)")
+    if not has(r"\b(decid|choose|trade|either|whether|vs\.?|instead)\w*", t): rv("W33 no explicit decision between options in the constraints field (add one if the idea needs it)")
+    banned_proj("W3", t, False)
+def f_w4(t, o):
+    minwords("W4", t, 30, "Workflow 4")
+    if len(re.findall(r"\b(add|create|change|fix|modify|update|rewrite|refactor|extend|replace|route|split|export|remove)\w*", t, re.I)) < 2: fail("W42", "must say how the work materially changes the input files")
+    if has(r"\b(no changes?|unchanged|only (reads?|views?|inspects?))\b", t): fail("W43", "input files must be materially changed")
+def rows(t, kind):
+    return [r for r in re.split(r"(?i)[;\n]\s*|(?<=[.])\s+(?=(?:input|artifact|final output)\s*\d)", t) if re.match(r"\s*(?:\d+[.)]\s*)?" + kind + r"\s*\d", r, re.I)]
+def f_in(t, o):
+    r = rows(t, "input")
+    if not r: fail("IN1", "no 'input N' rows"); return
+    for x in r:
+        if WORDS(x) < 4: fail("IN2", "row too thin: " + x[:40])
+    rv("IN3 each input has a source link or is own work; licence CC0/MIT/Apache/BSD; no private repo; no PII; AI-generated files ticked and described")
+def f_out(t, o):
+    r = rows(t, "final output")
+    if not r: fail("OUT1", "no 'final output N' rows"); return
+    for x in r:
+        if WORDS(x) < 4: fail("OUT2", "row too thin: " + x[:40])
+    rv("OUT3 outputs are materially changed versus inputs and match Deliverables.zip rows")
+
+# ---------- submission fields ----------
+def f_es(t, o):
+    paras = [p for p in re.split(r"\n\s*\n", t.strip()) if p.strip()]
+    head = SENT(re.split(r"(?m)^\s*(?:judgment calls?:?|1[.)])", t.strip(), 1)[0])
+    if not 1 <= len(head) <= 2: fail("ES1", "Expertise and judgment summary must be 1-2 sentences (found %d)" % len(head))
+    its = items(t)
+    if len(its) < 3 and len(paras) < 4: fail("ES2", "need three judgment calls (numbered or one per line)")
+    rv("ES3 summary and calls match the approved idea fields; calls name options and reasons")
+def f_mr(t, o):
+    if o.get("goal") is None: rv("MR1 Request must equal the approved Goal exactly (pass --goal FILE to check)"); return
+    if re.sub(r"\s+", " ", t.strip()) != re.sub(r"\s+", " ", o["goal"].strip()): fail("MR1", "Request differs from the exact approved Goal")
+    banned_proj("MR", t)
+def f_mt(t, o):
+    toks = re.findall(r"[A-Za-z]+", t)
+    ok = {"LOOKUP", "CREATE", "MODIFY"}
+    bad = [x for x in toks if x.upper() not in ok]
+    if not any(x in ok for x in toks): fail("MT1", "Topology needs LOOKUP, CREATE and/or MODIFY")
+    if bad: fail("MT2", "unknown topology word(s): " + ",".join(sorted(set(bad))[:4]))
+def f_td(t, o):
+    banned_proj("TD", t)
+    if len(re.findall(r"(?m)^\s*\d+[.)]\s+\S", t)) < 3: fail("TD1", "Task Description must be numbered steps (min 3)")
+    if re.search(r"[\w.+-]+@(?!mercor\.expert)[\w-]+\.\w+", t): fail("TD2", "email that is not @mercor.expert (PII)")
+    if re.search(r"\b\d{3}[-. ]\d{3}[-. ]\d{4}\b|\b([0-9a-f]{2}:){5}[0-9a-f]{2}\b", t, re.I): fail("TD3", "phone number or MAC address (PII)")
+    rv("TD4 steps follow the recorded order and the idea phases")
+def f_dz(t, o):
+    names = [l.strip() for l in t.splitlines() if l.strip()]
+    ins = [n for n in names if re.match(r"(?i)input\s*\d", n)]; arts = [n for n in names if re.match(r"(?i)artifact\s*\d", n)]; outs = [n for n in names if re.match(r"(?i)final output\s*\d", n)]
+    if not ins: fail("DZ1", "no 'input N' rows")
+    if not outs: fail("DZ2", "no 'final output N' rows")
+    if o.get("idea") is not None:
+        ii, oi = len(rows(o["idea"], "input")), len(rows(o["idea"], "final output"))
+        if ii and len(ins) != ii: fail("DZ3", "input rows %d != idea table %d" % (len(ins), ii))
+        if oi and len(outs) != oi: fail("DZ4", "final output rows %d != idea table %d" % (len(outs), oi))
+    else: rv("DZ5 rows match the idea tables (pass --idea FILE to count)")
+    if not arts: notes.append("DZ6 no 'artifact N' rows (ok if the task made none)")
+def dur(path):
+    try:
+        return float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], text=True, timeout=60).strip())
+    except Exception: return None
+def f_video(t, o):
+    p = t.strip()
+    if os.path.isfile(p):
+        if os.path.basename(p) != "video.mp4": fail("VID1", "file must be named video.mp4 (found %s)" % os.path.basename(p))
+        d = dur(p)
+        if d is None: rv("VID2 ffprobe unavailable; check length 15:00-55:59")
+        elif not 900 <= d < 3600: fail("VID3", "length %d:%02d outside 15:00-55:59" % (d // 60, d % 60))
+    else:
+        m = re.search(r"(\d+):(\d{2})", p)
+        if not m: fail("VID1", "give a path to video.mp4 or a mm:ss length")
+        elif not 900 <= int(m[1]) * 60 + int(m[2]) < 3600: fail("VID3", "length %s outside 15:00-55:59" % m[0])
+    rv("VID4 never edited or trimmed; no Studio/Handbook/Slack/Insightful/Metadata.rtf on screen; audio clear")
+def f_rz(t, o):
+    p = t.strip()
+    need = ["video.mp4", "frames.jsonl", "ax.jsonl", "input.jsonl", "processes.jsonl", "recording.log", "metadata.json"]
+    if not re.match(r"recording_[\w-]+\.zip$", os.path.basename(p)): fail("RZ1", "name must stay recording_TIMESTAMP.zip (do not rename)")
+    if os.path.isfile(p):
+        names = zipfile.ZipFile(p).namelist(); base = [os.path.basename(n) for n in names]
+        for n in need:
+            if n not in base: fail("RZ2", "missing " + n)
+        if not any("screenshots/" in n for n in names): fail("RZ3", "missing screenshots folder")
+        pngs = sum(1 for n in names if n.lower().endswith(".png")); notes.append("RZ4 PNG count %d (need > 0.5 per recording second)" % pngs)
+    else: rv("RZ5 archive contains: " + ", ".join(need) + " and a screenshots folder; > 0.5 PNG per second")
+def f_aqf(t, o):
+    if has(r"\bmajor\b[^.\n]*(open|unresolved|remain|block|fail)|\b[1-9]\d* major\b", t): fail("AQF1", "Major finding still open: fix it or dispute with a written reason and timestamp")
+    if not has(r"\b(pass|passed|no (major )?findings|resolved|disputed|clear)\b", t): fail("AQF2", "no pass/resolved/disputed state in the AutoQC result")
+    rv("AQF3 'Run full AutoQC' clicked once; result read fresh on the current uploads")
+def f_aqn(t, o):
+    m = re.search(r"(\d{1,3})\s*%", t)
+    if m and int(m[1]) < 70: fail("AQN1", "narration coverage %s%% < 70%% (blocks Submit)" % m[1])
+    k = re.search(r"(\d+)\s*(keyboard )?shortcuts?", t, re.I)
+    if k and int(k[1]) > 10: fail("AQN2", "%s keyboard shortcuts > 10 (blocks Submit)" % k[1])
+    ty = re.search(r"typing[^%\d]{0,20}(\d{1,3})\s*%", t, re.I)
+    if ty and int(ty[1]) > 35: fail("AQN3", "typing %s%% over the 35%% cap" % ty[1])
+    if has(r"\bmajor\b[^.\n]*(open|unresolved|remain|block)", t): fail("AQN4", "Major narration finding still open")
+    if not m: rv("AQN5 no coverage % given: read the AutoQC narration panel (>= 70% of actions with spoken What and Where)")
+    rv("AQN6 opening statement <= 2 min with Goal on screen; epilogue <= 4:00; silences <= 5 s")
+def checklist(code, t, label):
+    if re.search(r"\[\s\]|☐|\bunchecked\b|\bnot done\b", t): fail(code + "1", "an item is unchecked")
+    if not re.search(r"\[[xX]\]|☑|✅|\bdone\b|\byes\b|\bchecked\b", t): fail(code + "2", "no checked items in " + label)
+def f_man(t, o): checklist("MAN", t, "manual checks"); rv("MAN3 Accessibility Inspector ran all through; dock left/right with clock seconds; <= 10 shortcuts; typing <= 35%")
+def f_pii(t, o):
+    checklist("PII", t, "PII checks")
+    if re.search(r"[\w.+-]+@(?!mercor\.expert)[\w-]+\.\w+", t): fail("PII3", "non-mercor.expert email in text")
+    rv("PII4 no Mercor/Studio/Dawn tool or doc visible or audible; no full real name, real account numbers, MAC addresses; generic user like /Users/recorder")
+def f_fc(t, o): checklist("FCF", t, "Final Confirmation")
+def f_fn(t, o):
+    s = t.strip()
+    if s == "AI-generated before recording": return
+    ls = [l.strip() for l in s.splitlines() if l.strip()]
+    if not ls or not all(re.fullmatch(r"https?://\S+", l) for l in ls):
+        fail("FN1", "Final Notes must be source URLs (one per line) or exactly 'AI-generated before recording'")
+    if has(r"AI-generated", s) and s != "AI-generated before recording": fail("FN2", "AI note must be exactly 'AI-generated before recording' (own line only, no extras)")
+
+FIELDS = {
+ "domain": (f_domain, "Domain"), "goal": (f_goal, "Goal"), "main-app": (f_main, "Main app"), "supporting-apps": (f_support, "Supporting apps"),
+ "suggest-app": (f_suggest, "Suggest an app"), "why-app": (f_why, "Why is this app relevant"), "chain": (f_chain, "Chain"),
+ "starting-input": (f_starting, "Starting input"), "chain-vision": (f_vision, "Chain vision"), "expertise-1": (f_e1, "Expertise 1"),
+ "expertise-2": (f_e2, "Expertise 2"), "expertise-3": (f_e3, "Expertise 3"), "judgment-calls": (f_jc, "Anticipated judgment calls"),
+ "workflow-1": (f_w1, "Workflow 1"), "workflow-2": (f_w2, "Workflow 2"), "workflow-3": (f_w3, "Workflow 3"), "workflow-4": (f_w4, "Workflow 4"),
+ "input-files": (f_in, "Input files"), "output-files": (f_out, "Final output files"),
+ "expertise-summary": (f_es, "Expertise and judgment"), "metadata-request": (f_mr, "Metadata Request"), "metadata-topology": (f_mt, "Metadata Topology"),
+ "metadata-task-description": (f_td, "Metadata Task Description"), "deliverables-zip": (f_dz, "Deliverables.zip"), "video": (f_video, "video.mp4"),
+ "recording-zip": (f_rz, "Recording zip"), "autoqc-files": (f_aqf, "AutoQC Files"), "autoqc-narration": (f_aqn, "AutoQC Narration"),
+ "manual-checks": (f_man, "Manual checks"), "pii-checks": (f_pii, "PII checks"), "final-confirmation": (f_fc, "Final Confirmation"), "final-notes": (f_fn, "Final Notes"),
+}
+
+def run(field, text, opts):
+    fails.clear(); review.clear(); notes.clear()
+    fn = FIELDS[field][0]
+    fn(text) if fn is f_domain else fn(text, opts)
+    return list(fails), list(review), list(notes)
+
+def line(field, f):
+    return "dawn-golden %s %s%s" % ("✗" if f else "✓", field, (" " + "; ".join("%s %s" % x for x in f)) if f else "")
+
+def main(argv):
+    rubric = "--rubric" in argv; argv = [a for a in argv if a != "--rubric"]
+    opts = {}
+    for k in ("--goal", "--idea"):
+        if k in argv:
+            i = argv.index(k); opts[k[2:]] = open(argv[i + 1]).read(); del argv[i:i + 2]
+    if len(argv) < 2 or (argv[0] not in FIELDS and argv[0] != "all"):
+        print("usage: dawn-golden-check <field|all> <file|-> [--goal F] [--idea F] [--rubric]\nfields: " + ", ".join(FIELDS), file=sys.stderr); return 2
+    field, src = argv[0], argv[1]
+    text = sys.stdin.read() if src == "-" else (open(src).read() if os.path.isfile(src) else src)
+    if field == "all":
+        labels = {v[1].lower(): k for k, v in FIELDS.items()}
+        cur, buf = None, {}
+        for ln in text.splitlines():
+            key = labels.get(re.sub(r"[:\s]+$", "", ln.strip().lower())) or labels.get(ln.strip().lower().split(":")[0].strip())
+            if key: cur = key; buf[cur] = []
+            elif cur: buf[cur].append(ln)
+        bad = 0
+        for k in FIELDS:
+            if k in buf:
+                if k == "goal": opts["goal"] = "\n".join(buf[k]).strip()
+                f, r, n = run(k, "\n".join(buf[k]).strip(), opts)
+                print(line(k, f)); bad += bool(f)
+                for x in (n + r if rubric else n): print("   " + x)
+        return 1 if bad else 0
+    f, r, n = run(field, text, opts)
+    print(line(field, f))
+    for x in n: print("  note " + x)
+    if rubric or not f:
+        for x in r: print("  REVIEW " + x)
+    return 1 if f else 0
+
+if __name__ == "__main__": sys.exit(main(sys.argv[1:]))

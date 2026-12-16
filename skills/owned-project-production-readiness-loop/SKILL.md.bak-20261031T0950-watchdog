@@ -1,0 +1,65 @@
+---
+name: owned-project-production-readiness-loop
+description: "Use when running Max's owned-project PR loop."
+version: 1.0.0
+author: Hermes Agent
+license: MIT
+metadata:
+  hermes:
+    tags: [production-readiness, github, pr, owned-projects, verification]
+    related_skills: [github-issue-to-pr, github-pr-workflow, prod-app-infra-triage, requesting-code-review]
+---
+
+# Owned-Project Production-Readiness Loop
+
+Use this for Max's recurring owned-project lane: inspect an owned repo and create exactly one high-confidence draft PR, or exactly one evidence-backed issue when a PR would be unsafe.
+
+## Contract
+
+- Produce one focused improvement only: performance, production-readiness, small risk-reducing refactor, or an obvious reliability feature.
+- Do not deploy, merge, rotate secrets, send public messages, or mutate production systems.
+- Search existing open/closed issues and PRs before choosing work.
+- Prefer production gates, health/smoke checks, secret-handling hardening, deploy safety, and recoverability over cosmetic diffs.
+- If confidence is below 0.78, create/report an issue instead of opening a PR.
+
+## Procedure
+
+1. **Evidence first.** Locate the repo, default branch, deployments/domains, open PRs/issues, recent commits, live read-only health/smoke surfaces, and local test commands.
+2. **Read owner context early.** Check manager brain/GBrain/repo docs before editing; update the project note after success with the PR/issue and verification proof.
+3. **Pick one change.** Lock scope to the smallest measurable improvement with a clear file owner and acceptance test.
+4. **Use an isolated branch/worktree.** Do not dirty Max's original working tree unless that repo is already the intended workspace.
+5. **TDD when code changes.** Add a failing regression/smoke test first, then implement the minimal fix.
+6. **Verify vertically.** Run targeted tests, repo-level tests/lint/typecheck/build as applicable, `git diff --check`, and a safe live read-only smoke if the project has deployed URLs.
+7. **Autoreview.** Run the preferred review lane. If Steipete/Codex/Claude auth/config blocks, record that as review-lane degradation and run an independent Hermes/gstack fallback review; do not treat a CLI auth or syntax failure as a code finding.
+8. **Open draft PR or issue.** PR body must include problem, evidence, baseline/impact, files changed, tests, autoreview result, and residual risk.
+9. **Verify external state.** Read back the PR/issue URL, draft/open state, base/head branch, commits, and changed files before claiming completion.
+
+## Output
+
+Return:
+
+- `STATUS: PR_CREATED | ISSUE_CREATED | BLOCKED`
+- project key and repo
+- PR/issue URL
+- confidence and category
+- tests run
+- autoreview result
+- token usage if available
+- manager brain path updated or `BRAIN_NOTE`
+
+## Pitfalls
+
+- Do not create duplicate PRs for gaps already covered by active draft PRs.
+- Do not broaden scope after finding an adjacent hardening idea; record it as residual/future risk.
+- Do not leak secret values from `.env`, Doppler, Firebase, CI logs, browser profiles, or request dumps.
+- Codex review selection flags are picky: with current local Codex, do not combine `--base`, `--uncommitted`, or `--commit` with a custom prompt; see the `codex` skill before using that lane.
+- Public-action proof, verification proof, cleanup proof, and diagnosis are separate layers; label each honestly.
+- On max-mini both review engines can be dead at once (`codex exec review` → `401 unauthorized_unknown`, `claude -p` → `Not logged in`, no `droid`). Probe once, then go straight to the manual/gstack diff review and record the degradation — do not retry auth mid-loop.
+- GitHub's check-run `.name` is exactly the workflow job `name:`. Use `gh api .../commits/<sha>/check-runs` on recent merged PR heads as ground truth when verifying a required-check contract.
+- `scripts/agent-gbrain` crashes with `args[@]: unbound variable` on macOS bash 3.2 whenever a branch execs with zero extra args (e.g. `--help`); pass a flag such as `--repo` or it reads like a policy denial.
+- The repo's tier-3 done gate needs `--gbrain-sync` after a `brain/` edit, which requires a High-risk broker approval. Report that as an explicit gap instead of claiming sync.
+- A test file on disk is not coverage. `tests/test_*.sh|py` can exist and be referenced by nothing (`grep -rn <filename> .github scripts docs` → zero hits), so it never runs. Check that before trusting a repo's test health, and wire the important ones into the required check rather than adding a parallel new test.
+- Keep small CLI regression gates dependency-free when the runner installs only Python. Exercise them with `python3 -S -m unittest` in a clean environment; a worker's local pytest installation does not prove CI can run the suite. Never add a host-specific TMPDIR path to repository CI.
+- Test missing argv separately from an explicit empty string, and test malformed optional arguments even when the corresponding evidence flag is present. Use real subprocesses with timeouts and temporary audit directories, and verify the suite against unchanged baseline source rather than trusting worker test labels.
+- Prove a new gate by mutation, not by a green run: remove the property it guards (drop the pin, the base guard, the exact-ref read), show the required check passes without the change and fails with it. A test that passed on first write has not been shown to catch anything.
+- `pending-missing` in `scripts/merge-gate verdict` is not automatically a contract break: a required name can be emitted by a `needs:` summary job that only reports after its matrix finishes. Read the workflow before calling it a rename.

@@ -1,0 +1,107 @@
+# TEMPLATE — the deploy job. JOB FRAGMENT: paste under `jobs:` in templates/build-push-image.yml.
+# Extracted from the working TantraStudio `Deploy to Coolify` job. Replace every <PLACEHOLDER>.
+#
+# It is a fragment, not a workflow, on purpose: splitting the deploy into its own workflow would add
+# a hop (and a second actor surface) the lane deliberately avoids.
+#
+# THE JOB NAME IS AN INTERFACE: a live/audit gate can grade this job by name. Renaming it makes that
+# gate silently grade nothing.
+#
+# ORDERING IS THE DESIGN — every stage must complete before the next:
+#   1. compute the image reference and require a green build (`needs: build-push`)
+#   2. publish/verify the tag is visible in the registry, else exit 1 — a deploy tool that cannot see
+#      the tag will fall back to BUILDING ON THE PRODUCTION HOST, which is exactly what this lane
+#      exists to prevent (the reference host has zero free swap and an on-host build once OOM-killed
+#      co-tenant services)
+#   3. pre-pull the image ON the host, outside the deploy tool's own pull window, and record its id
+#   4. set the tag the deploy tool must pull, then trigger the deploy
+#   5. only go green when the running container's TAG carries this commit AND its image ID equals the
+#      id pre-pulled in stage 3 — that equality is the proof it was a pull, not an on-host build
+  deploy:
+    name: Deploy to <app>                 # APP-SPECIFIC name; keep it stable, gates read it
+    needs: build-push
+    if: ${{ github.ref == 'refs/heads/main' && (vars.DEPLOY_LANE_ENFORCED != 'true' || contains(format(',{0},', vars.DEPLOY_LANE_ACTORS), format(',{0},', github.actor))) }}
+    runs-on: [self-hosted, linux, x86_64, <deploy-seat-label>]
+    timeout-minutes: 30
+    # COALESCE THE DEPLOY: one literal group name across every workflow that deploys this app, so a
+    # manual dispatch can never overlap an in-flight push deploy. `queue:` is omitted on purpose —
+    # its default (`single`) is what merges a burst into one deploy of the newest commit.
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false           # a newer landing must never kill an in-flight deploy
+    permissions:
+      contents: read
+    steps:
+      - name: Stage 1/4 - Set up the host ssh key
+        env:
+          HOST_SSH_KEY: ${{ secrets.<HOST>_SSH_KEY }}       # APP-SPECIFIC secret names
+          HOST_SSH_HOST: ${{ secrets.<HOST>_SSH_HOST }}
+          HOST_SSH_USER: ${{ secrets.<HOST>_SSH_USER }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HOST_SSH_HOST}" ] || [ -z "${HOST_SSH_USER}" ] || [ -z "${HOST_SSH_KEY}" ]; then
+            echo "::error::<HOST> host/user/key secrets are required" >&2
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${HOST_SSH_KEY}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+      - name: Stage 2/4 - Verify the image manifest is visible, else refuse to deploy
+        run: |
+          set -euo pipefail
+          image_ref="${REGISTRY}/<image>:${{ github.sha }}"
+          if ! docker manifest inspect "${image_ref}" >/dev/null 2>&1; then
+            echo "::error::${image_ref} is not visible in the registry; refusing to trigger a deploy that would build on the host"
+            exit 1
+          fi
+
+      - name: Stage 3/4 - Pre-pull on the host, then trigger the deploy
+        env:
+          DEPLOY_TOKEN: ${{ secrets.<DEPLOY_API_TOKEN> }}     # APP-SPECIFIC
+        run: |
+          set -euo pipefail
+          image_ref="${REGISTRY}/<image>:${{ github.sha }}"
+          host_ssh() { ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+                         "${HOST_SSH_USER}@${HOST_SSH_HOST}" "$@"; }
+          host_ssh "sudo docker pull '${image_ref}'"
+          pulled_id=$(host_ssh "sudo docker image inspect '${image_ref}' --format '{{.Id}}'")
+          case "$pulled_id" in
+            sha256:*) echo "HOST_PULLED_IMAGE_ID=${pulled_id}" >> "$GITHUB_ENV" ;;
+            *) echo "::error::could not read the pre-pulled image id (got '${pulled_id:-empty}')"; exit 1 ;;
+          esac
+          # APP-SPECIFIC: tell the deploy tool which tag to pull, then trigger.
+          host_ssh "curl --fail-with-body --silent --show-error --request PATCH http://127.0.0.1:8000/api/v1/applications/<app-uuid> --header 'Authorization: Bearer ${DEPLOY_TOKEN}' --header 'Content-Type: application/json' --data '{\"docker_registry_image_tag\":\"${{ github.sha }}\"}'"
+          host_ssh "curl --fail-with-body --silent --show-error --request POST http://127.0.0.1:8000/api/v1/deploy --header 'Authorization: Bearer ${DEPLOY_TOKEN}' --header 'Content-Type: application/json' --data '{\"uuid\":\"<app-uuid>\"}'"
+
+      - name: Stage 4/4 - Prove the running container is the pre-pulled image
+        run: |
+          set -uo pipefail
+          host_ssh() { ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+                         "${HOST_SSH_USER}@${HOST_SSH_HOST}" "$@"; }
+          if [ -z "${HOST_PULLED_IMAGE_ID:-}" ]; then
+            echo "::error::no pre-pulled image id from stage 3 - refusing to grade an unproven rollout"; exit 1
+          fi
+          deadline=$((SECONDS + 1500))
+          last='(none)'
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            last=$(host_ssh "sudo docker ps --format '{{.ID}} {{.Image}}' | grep <container-name> | head -1" 2>/dev/null || true)
+            echo "container image: ${last:-'(no container)'}"
+            case "$last" in
+              *"${{ github.sha }}"*)
+                cid="${last%% *}"
+                running_id=$(host_ssh "sudo docker inspect --format '{{.Image}}' ${cid}" 2>/dev/null || true)
+                if [ "$running_id" = "$HOST_PULLED_IMAGE_ID" ]; then
+                  echo "live: ${{ github.sha }} is serving the image pulled from ${REGISTRY}"
+                  exit 0
+                fi
+                echo "::error::serving ${{ github.sha }} but NOT the pre-pulled image (running ${running_id:-unknown} vs pre-pulled ${HOST_PULLED_IMAGE_ID}) - the host built it itself"; exit 1;;
+            esac
+            sleep 20
+          done
+          echo "::error::the deployed container never served ${{ github.sha }} (last image: $last)"
+          exit 1
+
+      # APP-SPECIFIC: a post-deploy live gate (status endpoint / golden path) belongs after this job
+      # (`workflow_run` on this workflow), asserting release.sha == the landed sha. A deploy that
+      # cannot prove WHAT it is serving is not a deploy.

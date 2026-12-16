@@ -1,0 +1,14 @@
+runner,profile,mode,target,status,exact_match,levenshtein,achieved_wpm,iki_mean_ms,iki_sd_ms,iki_p95_ms,planned_wpm,sched_vs_actual_ms,keystrokes,keystrokes_per_char,isTrusted_true,isTrusted_false,paste,wall_s,events
+cdp,careful,compose,txt-area,ok,true,0,36.05,271.47,137.39,654.6,50.49,4043.6,299,1.014,1497,0,0,98.197,1497
+cdp,rushed,compose,txt-area,ok,true,0,51.3,161.48,112.19,396.0,89.32,4305.4,319,1.081,1547,0,0,69.006,1547
+playwright,careful,compose,txt-area,ok,true,0,35.51,262.37,140.7,651.5,50.49,5535.4,302,1.024,1495,0,0,99.688,1495
+playwright,rushed,compose,txt-area,ok,true,0,53.21,145.67,104.7,351.3,89.32,1831.5,322,1.092,1545,0,0,66.532,1545
+playwright_jslane,careful,compose,txt-area,ok,true,0,36.76,30421.7,0.0,30421.7,50.49,2157.1,2,0.007,299,303,0,96.31,602
+playwright_jslane,careful,compose,txt-react,failed,false,4,36.18,30400.5,0.0,30400.5,50.49,2371.2,2,0.007,296,307,0,96.524,603
+puppeteer,careful,compose,txt-area,ok,true,0,36.59,313.12,390.37,656.4,50.49,2606.3,306,1.037,1507,0,0,96.759,1507
+puppeteer,rushed,compose,txt-area,ok,true,0,52.55,204.35,419.99,394.2,89.32,2657.7,326,1.105,1557,0,0,67.358,1557
+rrweb,careful,compose,txt-area,ok,true,0,36.06,265.14,142.7,652.4,50.49,4008.3,306,1.037,1507,0,0,98.161,1507
+selenium_actions,careful,compose,txt-area,ok,true,0,23.23,439.55,124.47,856.5,50.49,58223.3,299,1.014,1499,0,0,152.376,1499
+selenium_actions,rushed,compose,txt-area,ok,true,0,28.89,324.2,110.61,606.2,89.32,57826.9,319,1.081,1549,0,0,122.527,1549
+selenium_bidi,careful,compose,txt-area,ok,true,0,35.04,280.81,138.7,677.0,50.49,6881.4,299,1.014,1499,0,0,101.034,1499
+selenium_bidi,rushed,compose,txt-area,ok,true,0,49.19,170.56,115.38,418.8,89.32,7269.0,319,1.081,1541,0,0,71.969,1541

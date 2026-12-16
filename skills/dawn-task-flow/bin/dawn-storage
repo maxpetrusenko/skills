@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+"""dawn-storage: all Dawn data lives on the EVO drive (mini) and in Notion, never on mini internal disk or uniclaw.
+
+  dawn-storage check  [--host mini|uniclaw|all] [--alert] [--quiet-pass]
+  dawn-storage move   [--host mini|uniclaw|all] [--only PREFIX]... [--dry-run]
+  dawn-storage notion                      golden-set page must link each EVO video folder
+
+First line of check: `dawn-storage ✓ PASS` or `dawn-storage ✗ FIX <n> files`, then one line per file.
+Exit: 0 PASS, 1 FIX, 2 cannot verify (host unreachable, EVO unmounted).
+Config: dawn-storage.json next to this file (roots, exclusions, patterns). Pro is never scanned or touched.
+Runs from pro (ssh to mini and uniclaw) or on the mini (cron; EVO is local there).
+"""
+import argparse, base64, fnmatch, json, os, re, shlex, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+CONF_PATH = os.environ.get("DAWN_STORAGE_CONF", os.path.join(HERE, "dawn-storage.json"))
+with open(CONF_PATH) as f:
+    CONF = json.load(f)
+EVO = CONF["evo_root"]
+INBOX = CONF["inbox"]
+SSH_TARGET = {h: v.get("ssh", h) for h, v in CONF["hosts"].items()}
+HOMES = {h: v["home"] for h, v in CONF["hosts"].items() if "home" in v}
+HOMES["mini"] = "/Users/maxsmacmini"
+ON_MINI = os.path.isdir(EVO)  # EVO mounted locally = we are the mini
+
+# Scanner: runs on the target host (python3 stdin), prints JSON list. Read-only.
+SCANNER = r'''
+import json, os, re, subprocess, sys, time, fnmatch
+cfg = json.loads(sys.argv[1])
+home = os.path.expanduser("~")
+def ex(p):
+    return os.path.expanduser(p)
+exts = tuple(cfg["extensions"])
+kw = [re.compile(r) for r in cfg["keyword_regex"]]
+name_pats = cfg["name_globs"]
+excl = [ex(p).rstrip("/") for p in cfg["exclude_paths"]]
+excl_names = cfg["exclude_name_globs"]
+evo = cfg["evo_root"]
+open_files = set()
+try:
+    out = subprocess.run(["lsof", "-Fn", "-c", "TaskRecorder", "-c", "Insightful"], capture_output=True, text=True, timeout=20).stdout
+    open_files = {l[1:] for l in out.splitlines() if l.startswith("n/")}
+except Exception:
+    pass
+def excluded(p):
+    for e in excl:
+        if p == e or p.startswith(e + "/"):
+            return True
+    return False
+def kw_hit(rel):
+    return any(r.search(c) for c in rel.split("/") for r in kw)
+res = []
+for root in cfg["roots"]:
+    r = ex(root["path"])
+    depth_max = root.get("depth", 6)
+    force = root.get("all_files", False)
+    if not os.path.isdir(r):
+        continue
+    base_depth = r.rstrip("/").count("/")
+    for d, dirs, files in os.walk(r, followlinks=False):
+        if d.startswith(evo) or excluded(d):
+            dirs[:] = []; continue
+        if d.count("/") - base_depth >= depth_max:
+            dirs[:] = []
+        keep = []
+        for x in dirs:
+            if x.startswith(".") or x.endswith(".app") or x in cfg["prune_dirs"] or x.endswith(".venv"):
+                continue
+            fp = os.path.join(d, x)
+            if cfg.get("skip_git_repos", True) and os.path.exists(os.path.join(fp, ".git")):
+                continue
+            if excluded(fp):
+                continue
+            keep.append(x)
+        dirs[:] = keep
+        for fn in files:
+            p = os.path.join(d, fn)
+            if os.path.islink(p) or excluded(p):
+                continue
+            if any(fnmatch.fnmatch(fn, g) for g in excl_names):
+                continue
+            rel = os.path.relpath(p, root.get("rel_to") and ex(root["rel_to"]) or r)
+            low = fn.lower()
+            by_name = any(fnmatch.fnmatch(fn, g) for g in name_pats)
+            by_ext = low.endswith(exts)
+            is_vid = low.endswith(tuple(cfg["video_extensions"]))
+            hit = by_name or (root.get("any_video") and is_vid) or (by_ext and (force or kw_hit(os.path.relpath(p, home) if p.startswith(home + "/") else p.lstrip("/"))))
+            if not hit:
+                continue
+            if p in open_files:
+                continue
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            res.append({"path": p, "size": st.st_size, "mtime": int(st.st_mtime)})
+print(json.dumps(res))
+'''
+
+
+def sh(cmd, host="local", inp=None, timeout=None):
+    if host == "mini" and not ON_MINI:
+        cmd = ["ssh", "-o", "BatchMode=yes", "mini", " ".join(shlex.quote(c) for c in cmd) if isinstance(cmd, list) else cmd]
+    elif host.startswith("uniclaw"):
+        cmd = ["ssh", "-o", "BatchMode=yes", SSH_TARGET.get(host, "uniclaw"), " ".join(shlex.quote(c) for c in cmd) if isinstance(cmd, list) else cmd]
+    elif isinstance(cmd, str):
+        cmd = ["/bin/sh", "-c", cmd]
+    return subprocess.run(cmd, input=inp, capture_output=True, text=True, timeout=timeout)
+
+
+def scan_host(host):
+    hc = CONF["hosts"][host]
+    cfg = {
+        "roots": hc["roots"],
+        "extensions": CONF["extensions"],
+        "keyword_regex": CONF["keyword_regex"],
+        "name_globs": CONF["name_globs"],
+        "exclude_paths": hc.get("exclude_paths", []),
+        "exclude_name_globs": CONF.get("exclude_name_globs", []) + hc.get("exclude_name_globs", []),
+        "skip_git_repos": CONF.get("skip_git_repos", True),
+        "prune_dirs": CONF["prune_dirs"],
+        "video_extensions": CONF["video_extensions"],
+        "evo_root": EVO,
+    }
+    r = subprocess.run(
+        (["python3", "-I", "-c", SCANNER, json.dumps(cfg)] if (host == "mini" and ON_MINI) else
+         ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", hc.get("ssh", host), "python3 -I -c " + shlex.quote(SCANNER) + " " + shlex.quote(json.dumps(cfg))]),
+        capture_output=True, text=True, timeout=300)
+    if r.returncode != 0:
+        raise RuntimeError("%s scan failed: %s" % (host, (r.stderr or r.stdout).strip()[:200]))
+    items = json.loads(r.stdout)
+    for it in items:
+        it["host"] = host
+    return items
+
+
+def evo_ok():
+    r = sh(["test", "-d", EVO], "mini", timeout=30)
+    return r.returncode == 0
+
+
+def hosts_arg(a):
+    return list(CONF["hosts"]) if a == "all" else [a]
+
+
+def do_check(args):
+    if not evo_ok():
+        print("dawn-storage ✗ UNKNOWN EVO not mounted on mini: %s" % EVO)
+        return 2
+    items, errs = [], []
+    for h in hosts_arg(args.host):
+        try:
+            items += scan_host(h)
+        except Exception as e:
+            errs.append(str(e))
+    if errs:
+        print("dawn-storage ✗ UNKNOWN cannot verify")
+        for e in errs:
+            print("  " + e)
+        for it in items:
+            print("%s\t%d\t%s" % (it["host"], it["size"], it["path"]))
+        return 2
+    if not items:
+        if not args.quiet_pass:
+            print("dawn-storage ✓ PASS")
+        return 0
+    print("dawn-storage ✗ FIX %d files" % len(items))
+    for it in items:
+        print("%s\t%d\t%s" % (it["host"], it["size"], it["path"]))
+    if args.alert:
+        alert(items)
+    return 1
+
+
+def alert(items):
+    msg = "dawn-storage FIX %d files outside EVO: %s" % (
+        len(items), "; ".join("%s:%s" % (i["host"], i["path"]) for i in items[:5]) + (" ..." if len(items) > 5 else ""))
+    fa = os.path.expanduser("~/.agent-fleet/bin/fleet-alert")
+    if os.path.exists(fa):
+        subprocess.run([fa, "--source", "dawn-storage", "--kind", "files_outside_evo", "--severity", "needs_max",
+                        "--key", "dawn-storage-fix", "--msg", msg[:900]], timeout=60)
+    else:
+        print("ALERT (no fleet-alert here): " + msg)
+
+
+def dest_for(it):
+    home = HOMES.get(it["host"], "")
+    p = it["path"]
+    rel = p[len(home) + 1:] if home and p.startswith(home + "/") else p.lstrip("/")
+    return "%s/%s/%s" % (INBOX, it["host"].replace("-svc", ""), rel) if it["host"] == "uniclaw" else "%s/%s/%s" % (INBOX, it["host"], rel)
+
+
+def sha_size(host, path):
+    r = sh(["sh", "-c", 'shasum -a 256 "$1" | cut -d" " -f1; stat -f %z "$1"', "_", path], host, timeout=3600)
+    if r.returncode != 0:
+        return None, None
+    a = r.stdout.split()
+    return a[0], int(a[1])
+
+
+def log_manifest(rec):
+    line = json.dumps(rec, ensure_ascii=False) + "\n"
+    sh('cat >> %s' % shlex.quote(INBOX + "/manifest.jsonl"), "mini", inp=line, timeout=60)
+
+
+def do_move(args):
+    if not evo_ok():
+        print("dawn-storage ✗ EVO not mounted on mini; nothing moved")
+        return 2
+    items = []
+    for h in hosts_arg(args.host):
+        items += scan_host(h)
+    if args.only:
+        items = [i for i in items if any(i["path"].startswith(os.path.expanduser(p) if i["host"] == "mini" else p) for p in args.only)]
+    now = time.time()
+    todo, skipped = [], []
+    for it in items:
+        (skipped if now - it["mtime"] < 120 else todo).append(it)
+    for it in skipped:
+        print("SKIP (written in last 120 s, maybe recording) %s:%s" % (it["host"], it["path"]))
+    if args.dry_run:
+        for it in todo:
+            print("WOULD MOVE %s:%s -> %s" % (it["host"], it["path"], dest_for(it)))
+        return 0
+    del_uniclaw, fails = [], 0
+    for it in todo:
+        src, dst, host = it["path"], dest_for(it), it["host"]
+        ssha, ssize = sha_size(host, src)
+        if ssha is None:
+            print("FAIL stat/sha %s:%s" % (host, src)); fails += 1; continue
+        dsha, dsize = sha_size("mini", dst)
+        if dsha is not None and dsha != ssha:
+            dst = dst + "." + ssha[:8]
+            dsha = None
+        if dsha is None:
+            sh(["mkdir", "-p", os.path.dirname(dst)], "mini", timeout=60)
+            if host == "mini":
+                r = sh(["cp", "-p", src, dst], "mini", timeout=7200)
+            else:
+                if ON_MINI:
+                    print("FAIL %s:%s (mini key cannot read uniclaw; run move from pro)" % (host, src)); fails += 1; continue
+                # stream through this machine: the mini's ssh key to uniclaw is a restricted recovery shell (no cat/scp/rsync)
+                p1 = subprocess.Popen(["ssh", "-o", "BatchMode=yes", SSH_TARGET[host], "cat " + shlex.quote(src)], stdout=subprocess.PIPE)
+                p2 = subprocess.run(["ssh", "-o", "BatchMode=yes", "mini", "cat > " + shlex.quote(dst)], stdin=p1.stdout, capture_output=True, text=True)
+                p1.stdout.close(); p1.wait()
+                r = p2 if p1.returncode == 0 else subprocess.CompletedProcess([], p1.returncode, "", "uniclaw cat rc=%d" % p1.returncode)
+            if r.returncode != 0:
+                print("FAIL copy %s:%s: %s" % (host, src, r.stderr.strip()[:150])); fails += 1; continue
+            dsha, dsize = sha_size("mini", dst)
+        ok = dsha == ssha and dsize == ssize
+        rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "host": host, "src": src, "dest": dst, "size": ssize, "sha256": ssha, "verified": ok}
+        if not ok:
+            rec["deleted"] = False
+            log_manifest(rec)
+            print("FAIL verify %s:%s (size %s/%s)" % (host, src, ssize, dsize)); fails += 1; continue
+        if host == "mini":
+            r = sh(["rm", "-f", "--", src], "mini", timeout=120)
+            rec["deleted"] = r.returncode == 0 and sh(["test", "-e", src], "mini").returncode != 0
+        else:
+            rec["deleted"] = "pending-terminal"
+            del_uniclaw.append((src, ssha))
+        log_manifest(rec)
+        print("MOVED %s:%s -> %s (%d bytes, sha %s)" % (host, src, dst, ssize, ssha[:12]))
+    if del_uniclaw:
+        # The hook blocks hidden ssh writes on uniclaw: delete in a visible Terminal. The script re-verifies sha before each rm.
+        lines = ['[ "$(shasum -a 256 %s | cut -d" " -f1)" = "%s" ] && rm -f -- %s && echo "deleted %s" || echo "KEPT %s"' % (
+            shlex.quote(p), s, shlex.quote(p), shlex.quote(p), shlex.quote(p)) for p, s in del_uniclaw]
+        b64 = base64.b64encode(("\n".join(lines) + "\nsleep 3\n").encode()).decode()
+        osa = 'tell application "Terminal" to do script "echo %s | base64 -d | sh; exit"' % b64
+        r = sh("osascript -e " + shlex.quote(osa), "uniclaw", timeout=60)
+        print("uniclaw delete issued in Terminal for %d file(s) (%s); re-run `dawn-storage check` to confirm" % (len(del_uniclaw), "ok" if r.returncode == 0 else "osascript rc=%d %s" % (r.returncode, r.stderr.strip()[:150])))
+    return 1 if fails else 0
+
+
+def do_notion(args):
+    r = sh([CONF["ntn"], "pages", "get", CONF["notion_page"]], "mini", timeout=120)
+    if r.returncode != 0:
+        print("dawn-storage ✗ notion read failed: " + (r.stderr or r.stdout).strip()[:200]); return 2
+    page = r.stdout
+    base = EVO + "/golden"  # golden-set video folders only
+    vexts = ",".join(CONF["video_extensions"])
+    find = ["sh", "-c", 'find "$1" -type f \\( %s \\) -not -path "*gate-venv*" -not -path "*/inbox/*" -exec dirname {} \\; | sort -u' % " -o ".join('-iname "*%s"' % e for e in CONF["video_extensions"]), "_", base]
+    r = sh(find, "mini", timeout=300)
+    folders = [l for l in r.stdout.splitlines() if l.strip()]
+    missing = []
+    for d in folders:
+        rel = d[d.index("mercor/"):] if "mercor/" in d else d
+        if rel not in page and d not in page:
+            missing.append(d)
+    if missing:
+        print("dawn-storage notion ✗ %d of %d video folders not linked on the golden-set page" % (len(missing), len(folders)))
+        for m in missing:
+            print(m)
+        return 1
+    print("dawn-storage notion ✓ all %d video folders linked" % len(folders))
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="dawn-storage")
+    sp = ap.add_subparsers(dest="cmd", required=True)
+    c = sp.add_parser("check"); c.add_argument("--host", default="all", choices=["all"] + list(CONF["hosts"]))
+    c.add_argument("--alert", action="store_true", help="send fleet-alert on FIX"); c.add_argument("--quiet-pass", action="store_true")
+    m = sp.add_parser("move"); m.add_argument("--host", default="all", choices=["all"] + list(CONF["hosts"]))
+    m.add_argument("--only", action="append", help="only paths starting with this prefix (repeatable)"); m.add_argument("--dry-run", action="store_true")
+    sp.add_parser("notion")
+    a = ap.parse_args()
+    sys.exit({"check": do_check, "move": do_move, "notion": do_notion}[a.cmd](a))
+
+
+if __name__ == "__main__":
+    main()

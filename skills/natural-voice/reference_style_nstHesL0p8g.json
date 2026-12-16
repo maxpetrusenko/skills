@@ -1,0 +1,114 @@
+{
+ "video_id": "nstHesL0p8g",
+ "title": "How to Make Your AI Voice Sound Realistic (5 Fixes That Work)",
+ "channel": "HeyGen",
+ "duration_s_total": 380,
+ "analysed_seconds": "0-360",
+ "method": "yt-dlp audio, whisper-cli base.en word timestamps, scripts/style_metrics.py (pauses = 20 ms frames more than 20 dB under the track's p90 level, >= 100 ms; speaking time excludes pauses >= 0.25 s). Includes music beds and short AI-voice demo clips; edit is tight, so pauses reflect the cut, not the speaker's breathing.",
+ "measurements": {
+  "duration_s": 360.0,
+  "words": 1156,
+  "wpm_overall": 193,
+  "wpm_speaking": 194,
+  "wpm_window15": {
+   "n": 23,
+   "mean": 193,
+   "sd": 19,
+   "min": 159,
+   "max": 220
+  },
+  "pauses": {
+   "n": 187,
+   "per_min": 31.2,
+   "median_s": 0.12,
+   "p90_s": 0.22,
+   "gt_0_7": 0,
+   "share_gt_0_7": 0.0,
+   "lt_0_25": 177,
+   "s0_25_0_5": 10,
+   "s0_5_1": 0,
+   "ge_1": 0
+  },
+  "sentences": {
+   "n": 74,
+   "median_words": 15.0,
+   "mean_words": 15.6,
+   "p90_words": 24,
+   "share_le_8": 0.15,
+   "share_ge_20": 0.28
+  },
+  "openers_top": [
+   [
+    "hagen",
+    7
+   ],
+   [
+    "so",
+    6
+   ],
+   [
+    "and",
+    6
+   ],
+   [
+    "you",
+    5
+   ],
+   [
+    "hey",
+    4
+   ],
+   [
+    "i",
+    4
+   ],
+   [
+    "reason",
+    4
+   ],
+   [
+    "the",
+    3
+   ]
+  ],
+  "transition_word_counts": {
+   "so": 9,
+   "now": 5,
+   "then": 5,
+   "first": 3,
+   "next": 1,
+   "but": 7,
+   "and": 28,
+   "because": 5,
+   "just": 11,
+   "actually": 6,
+   "right": 3
+  },
+  "contraction_rate": 0.024,
+  "fillers_per_min": 0.0,
+  "fillers_note": "whisper base.en often drops um/uh; treat as a floor"
+ },
+ "quoted_phrases": [
+  "Reason number one",
+  "So before you replace",
+  "Same voice, but now",
+  "Think about this sentence",
+  "All right, let's take a look",
+  "If it feels unnatural when you say it out loud"
+ ],
+ "vs_round1_same_method": {
+  "wpm_speaking": 195,
+  "pause_median_s": 0.26,
+  "pause_p90_s": 2.6,
+  "sentence_median_words": 18,
+  "contraction_rate": 0.002,
+  "note": "round 1 pauses over 1 s are waits for the screen"
+ },
+ "vs_max_profile": {
+  "wpm_overall": 173,
+  "pause_median_s": 0.21,
+  "pause_p90_s": 0.46,
+  "fillers_per_min": 2.5,
+  "note": "profile built on 60 s of clips with another method, rough comparison only"
+ }
+}

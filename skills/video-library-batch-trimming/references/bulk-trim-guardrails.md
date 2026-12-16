@@ -1,0 +1,10 @@
+# Guardrails for a library-wide trim pass
+
+- Check the boundary DISTRIBUTION, not just spot checks. A median inside the calibrated range can hide a long tail: on a 1018-file library the median was 5.80s (validated block 4.6-6.5s) while 199 files sat at 8.0-11.92s. Quarantine every boundary beyond the validated max into its own list and verify those frames by eye before any of them is cut. Cut the sane group meanwhile; never let the tail block progress.
+- Repeated identical boundaries across different video files are usually the same source duplicated in several module folders, not a detector artifact. Confirm by path/content before treating it as a bug.
+- Snap the cut to an audio pause so no word is clipped: decode mono PCM around the visual boundary, take the window's p90 level as speech, and walk FORWARD to the start of the nearest sustained quiet run (~120ms below ~0.18x speech). Only ever move forward, so a fading logo cannot reappear, and cap leading silence at ~0.5s. Record the target, the final cut, the delta and the method per file.
+- Never `pkill` a trim driver by name. Its ffmpeg child orphans, keeps running, and then the replacement pass starts a second encoder on the SAME output path. Kill the process group (parent, then `pkill -P`, then `-9`) and afterwards probe + re-encode any file that had two writers.
+- One encoder at a time. Parallel encoders measured slower than a single stream on the same external volume and wedged it twice under load.
+- Run the job detached (`nohup ./chain.sh &`), supervised by a log and a STOP file. A delegated agent has a hard wall (30 min here) and will time out mid-pass; the detached run must survive it.
+- Probe the volume with an out-of-process alarm (`perl -e 'alarm 45; exec @ARGV' <probe> probe`). An in-process SIGALRM never fires when reads return EINTR forever on a wedged volume.
+- Keep scratch off the boot disk: `export TMPDIR=<scratch volume path>` for ffmpeg and python, and make the job refuse to start (and stop itself) when the internal disk drops below ~800MB.

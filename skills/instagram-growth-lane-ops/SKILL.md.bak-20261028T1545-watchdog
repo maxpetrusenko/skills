@@ -1,0 +1,113 @@
+---
+name: instagram-growth-lane-ops
+description: Use when running the IG follow/unfollow growth lanes.
+version: 1.0.0
+author: Hermes Agent
+license: MIT
+metadata:
+  hermes:
+    tags: [instagram, growth, unfollow, followers, cron, mini, miamicontactimprov]
+    category: social-media
+    related_skills: [miamicontactimprov-ops, social-poster-ops, multi-host-hermes-orchestration]
+---
+
+# Instagram growth lanes (@miamicontactimprov)
+
+The IG account is a CI business asset. Two self-driving lanes run on the **mini**:
+`ig-miamici-unfollow-nightly` (23:10 daily) and the follow lane. DM/keyword lanes
+share the same toolkit. All of it is browser-driven through one logged-in IG session.
+
+## When to use
+
+- "Is the IG unfollow job running / why don't I see it at night";
+- "start it now" / run it out of schedule;
+- "give me the list of people who follow us and who we follow that doesn't follow back";
+- the follow lane looks dead, or the counts look wrong.
+
+## Where everything lives
+
+- **Host: the mini** (`ssh mini`). The Mac's Hermes cron tool cannot see these jobs —
+  `cronjob_manage` on the Mac answers `job not found`. Read/run them on the mini.
+- Code: `~/.hermes/scripts/ig/` — `ig_lanes.py` (`lane_unfollow`, `lane_follow`, …),
+  `ig_browser.py`, `ig_config.json`, `ig_engage.py` (shared helpers: `jsave/jload`,
+  follow/unfollow primitives), `ig_dm.py`.
+- Entry shims: `~/.hermes/scripts/ig_unfollow_daily.py` (thin wrapper → `main(["unfollow"] + sys.argv[1:])`).
+  Cron-guarded copies live at `~/.hermes/scripts/guarded/<job-id>.py` — if a job's
+  `script` field names a guarded path, run that exact file, not a guess.
+- State: `~/.hermes/scripts/state/ig/lists.json` (`following`, `following_ts`, `followers`,
+  `followers_ts`, `followers_recent`) and the action log beside it. `seeds.json` holds
+  protected accounts (never unfollow).
+- Run output: `~/.hermes/cron/output/<job-id>/` on the mini, newest file last.
+
+## Answering "is it running at night"
+
+1. `ssh mini` then read the job record: `enabled`, `schedule_display`, `last_run_at`,
+   `next_run_at`, `last_status`, `failure_streak` (from `~/.hermes/cron/jobs.json`).
+2. Read the newest file in `~/.hermes/cron/output/<job-id>/`. The lane prints a full
+   run summary — `me=@…`, `following N`, `followers N`, `not following back N`,
+   the usernames it unfollowed, and `notion=ok` — so the file alone proves the run.
+3. **`deliver: local` is the reason Max never sees it.** A healthy nightly job that
+   posts nothing to chat reads as "not running" to him. State the last run time, the
+   action count, and that silence is by configuration — do not answer "it is running"
+   without those numbers.
+4. Stopping at a small number (e.g. 5) is the hourly cap, not a failure. Say which cap.
+
+## Running it out of schedule
+
+```bash
+ssh mini 'export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; \
+  cd ~/.hermes/scripts && nohup python3 ig_unfollow_daily.py \
+  > /tmp/ig_unfollow_now.log 2>&1 < /dev/null & sleep 2; echo started'
+```
+
+- **One IG browser lane at a time.** A second run collides with the shared logged-in
+  session; check `pgrep -f ig_unfollow_daily` (and any other `ig_*` runner) before starting.
+- A fresh log that is still empty a few seconds in is normal — the first step is the
+  browser scan. Confirm with `pgrep`, not by re-launching.
+- The scheduled tick stays unchanged; an out-of-schedule run does not consume or move it.
+
+## The follower / non-follower lists
+
+Export from the cache, never re-scrape for a reporting question:
+
+1. `~/.hermes/scripts/state/ig/lists.json` → `followers` (inbound) and `following` (outbound).
+2. Non-mutual = `set(following) - set(followers)`; drop `seeds.json` entries from any
+   *action* list but keep them visible in the export.
+3. Write CSVs with `username, profile_url, mutual` (and `protected_seed` on the
+   non-follower file) and hand Max the files — he asked for lists, not a paragraph.
+4. Re-fetch only when `followers_ts` is stale (the lane refreshes on its own); a
+   two-day-old cache is still the truth for "who follows us".
+
+**Read the relationship before recommending an action.** The two lists answer opposite
+questions and the overlap matters:
+
+- followers not followed back → reciprocity gap; a follow-back pass is the cheap win.
+- following not following back → the unfollow queue (already what the nightly lane does).
+- Zero overlap means every follower is inbound-only: nobody has been followed back.
+
+"Follow people who don't follow us" is ambiguous and half of it is impossible — you
+cannot follow an account twice. Ask which lane he means (follow-back vs network
+expansion) instead of silently picking; the follow lane seeds from `seed_list: followers`
+and expands through 2nd/3rd-degree accounts, it does not touch the non-follower list.
+
+## Guardrails
+
+- IG actions are user-visible on a public account: dry-run/`--list` first, live only on
+  request, and respect the configured hourly/daily caps.
+- Default-seeded accounts and real-world partners stay protected even when they do not
+  follow back. Check `seeds.json` before any bulk action.
+- CI brand only. No Tantra or intimate-service content ever enters IG copy or DMs.
+- Do not re-authenticate the IG session casually: a logged-out browser store means the
+  lane stops; treat re-login as a Max-present action rather than guessing credentials.
+
+## Pitfalls
+
+- **A silent job is not a broken job.** `deliver: local` plus a nightly schedule means
+  there is no chat artifact; absence of a message is not evidence. Check `last_run_at`
+  and the output file before proposing a fix.
+- **The Mac cron tool is host-local.** Jobs living on the mini return `not found`; a
+  "run it now" request must go through ssh or the mini's own `hermes cron`.
+- **One browser session, one lane.** Concurrent follow + unfollow runs corrupt each
+  other's reads and can double-act on the same account.
+- **Report the cap when a run stops early.** "Unfollowed 5" looks like a stall; it is
+  the hourly ceiling working as designed.

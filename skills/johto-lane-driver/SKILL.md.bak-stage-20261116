@@ -1,0 +1,104 @@
+---
+name: johto-lane-driver
+description: Take over a live Mercor Johto lane (Claude Code in tmux on uniclaw) when the orchestrator session closed - read the pane, compute Claude minutes, count corrections, propose and type the next correction, watch the turn, update Notion, /exit and collect. Triggers - "type into lane", "johto lane", "next correction", "lane minutes", "collect run", "take over the run".
+---
+
+# johto-lane-driver
+
+Canonical rules: Notion johto-notion-sync (https://app.notion.com/p/418272b5679781e082c3d46600303f3c) + "Johto rules (live)". Read both first.
+
+## Take-over checklist
+
+1. Find the session: `ssh user@uniclaw 'export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; tmux ls; cat /tmp/*.lane' < /dev/null`. /tmp/<session>.lane holds the lane folder.
+2. Read the pane: `tmux capture-pane -pt <s> -S -80 | grep -v "^\s*$" | tail -40`. Busy = "esc to interrupt" present.
+3. Minutes: `docker ps` -> container `prework-task_<taskid>-...-model_a`, then `~/.agent-fleet/bin/johto-lane-minutes <container>` (per turn, total, each human message).
+4. Count corrections (see Rules). Need opening + >=3 counted and >=45 Claude min.
+5. Propose the next correction to Max in chat. Wait for "send" unless he already approved that exact text.
+6. Type + verify + send (one command, below).
+7. Watch the turn in the background (below). Never poll in the foreground.
+8. After the turn: re-run minutes, update Notion (Run page props + Steps Values).
+9. Done when >=45 min, >=3 counted, something still unfixed, and Max says go: `/exit`, collect, check diff scope.
+
+New prompt, repo or lane = new Run page in Notion (next number); never overwrite an earlier run.
+
+## Typing (Max-approved)
+
+- Idle only. Never two typers at once (a background typer + manual typer once sent a garbled message).
+- One command:
+
+```
+S=<session>; T="<text>"
+tmux capture-pane -pt $S | grep -q "esc to interrupt" && { echo BUSY; exit 1; }
+tmux send-keys -t $S C-e; tmux send-keys -t $S -N 300 BSpace
+i=0; while [ $i -lt ${#T} ]; do tmux send-keys -t $S -l "${T:$i:1}"; i=$((i+1)); python3 -c "import random,time;time.sleep(random.uniform(0.04,0.11))"; done
+sleep 1; L=$(tmux capture-pane -pt $S | grep -A3 "^❯" | tr -d "\n" | tr -s " ")
+case "$L" in *"$T"*) tmux send-keys -t $S Enter; echo SENT;; *) echo "MISMATCH: $L";; esac
+```
+
+- "Type but don't send" = same without the Enter line.
+- Survey dialog "How is Claude doing 1/2/3/0": press `0` only while it shows. A digit after it closes gets sent as a message.
+
+## Correction rules
+
+Reviewer rules (Run 13 rejection, 2026-11-15):
+- A follow-up counts only if it reports something seen going wrong in what Claude built or ran, inside the prompt and goal scope. Facts about a server, restart or deploy that does not exist in the lane are "new facts", not corrections.
+- Operate tasks: the broken starting state must actually run in the lane (seed script, compose, config) so Claude can see the failure. Never describe infra that is not there.
+- Issues Claude already flagged in an earlier reply do not count. Requests ("add tests", "deploy and show me", extra features) do not count and widen scope; keep them out of Task Success reasons.
+- Task Success reasons must be things Claude could have done in the lane, and inside the goal.
+- Codebase field names the files where the behaviour lives. Disclose related upstream issues and PRs in Notes for the Reviewer.
+
+- lowercase, Max's casual voice, one short outcome symptom. No file names, no fix hints, no false facts.
+- Never "my side"/"our side", never hint at probes, tests or harnesses we ran.
+- Counted = real breakage the model did not already mention. Requests ("add tests", "verify before dns"), "check again", plan approvals do not count.
+- Steer toward real in-repo work: "we deploy from this checkout", "works until restart", "fresh deploy breaks it again", "alerts stopped".
+- Enterprise passes at Success 1-2, or 3 with Steering 1-2. Fully fixed (4) fails: leave something unfixed.
+
+## Make it test end to end (every run)
+
+- Each turn should end with the model having run the app and tests itself, not handing back commands. If it hands back "run X to verify", the next correction asks for proof in Max's voice: "i need to know it works before we ship it", "add tests so ci catches this", "we deploy from this checkout, set it up here".
+- Prefer outcome symptoms that only a real run can check (restart, fresh deploy, window ends while down). These make it rebuild and rerun its own checks, which also adds Claude minutes honestly.
+- Detail by run type: Opus probes get the full spec; the Fable check and the real run get 1-2 short symptoms per turn.
+- Autonomy: when Max says "monitor and type", type short corrections without waiting, but still post each one in chat as it goes in. Otherwise show first and wait for "send".
+- Reference run: Run 13 healthchecks (Notion skill page "Reference submission").
+
+## Watching a turn (background Bash)
+
+```
+ssh user@uniclaw 'export PATH=/opt/homebrew/bin:$PATH; idle=0; while true; do if tmux capture-pane -pt <s> | grep -q "esc to interrupt"; then idle=0; else idle=$((idle+1)); fi; [ $idle -ge 3 ] && break; sleep 20; done; date; tmux capture-pane -pt <s> -S -80 | grep -v "^\s*$" | cut -c1-100 | tail -40' < /dev/null
+```
+
+## Finish and collect
+
+1. Type `/exit` (tmux session disappears).
+2. `cd <lane folder> && python3 ~/Projects/mercor-johto/tools/v20261115/prework.py collect` -> `prework_output/final.diff` + `<uuid>.jsonl`.
+3. `grep "^diff --git" prework_output/final.diff`: Operate slot = config/deploy/test files only, no edits to existing app code (that is Modify, rejected).
+4. Tell Max the two file paths for Studio Trajectory Logs.
+
+## Notion
+
+- Steps DB data source 419272b5-6797-8126-8505-000b6335533d, Runs 419272b5-6797-811f-8e90-000bbf89da60. Each Studio field lives only in the Steps Value column.
+- Write via mini: `ssh mini 'cd ~/.agent-fleet/bin && PYTHONPATH=. python3 /tmp/x.py'` with `import johto_notion as j; j.api("v1/data_sources/<id>/query","POST",body)` / `j.api("v1/pages/<id>","PATCH",body)`. Paginate (has_more, next_cursor). Filter rows by the Run relation id.
+- Run page props after each turn: Claude minutes, Turns, Minutes per turn. At the end: Status Done, Result, Go/No-go.
+- Values: 1-3 lines, Max's voice, use the "Value templates" shapes on the skill page. Never repeat model/minutes/turns in Values.
+
+## Studio review (read only)
+
+`ssh user@uniclaw '~/.agent-fleet/bin/johto-studio-read <task_id>' < /dev/null`. Check: claude_minutes equals the log total, primary_language matches the repo, opening_prompt equals the lane prompt exactly, task_success_<mode>_<scale> + steering pass the rule, trajectory_log_files has final.diff + jsonl, DP (field_rationale_difficulty) has weak and strong sides, Difficulty (field_codebase_overview) has weaker vs stronger model contrast.
+
+## Screenshot for Max (phone)
+
+`osascript -e 'tell application "Terminal" to do script "screencapture -x /tmp/x.png; exit"'` on uniclaw, scp to pro scratchpad, serve with `python3 -m http.server <port> --bind 100.125.217.78 --directory <dir>`, send the http link. Close the helper Terminal window after.
+
+## Never
+
+Write Studio fields, print credentials, fake Insightful activity, send a correction Max has not seen.
+
+- Probes = Opus 5.5 xhigh; Fable 5.2 only in the live lane session. (Max 2026-11-16)
+
+## Lane login = host creds (Max 2026-11-16)
+Lane Claude shows Login / "Paste code here" or expired creds: never /login, never a browser/Chrome profile, never ask Max. Re-seed from the host account (Claude Ultra, the uniclaw `user` host `claude` login):
+1. `ssh user@uniclaw`; PATH `$HOME/.local/bin:/opt/homebrew/bin`; confirm host is valid: `claude auth status` (loggedIn).
+2. Container = `prework-<task_id>-<run>-model_a` (`docker ps`); cc-config dir = `/home/lane/.mercor-prework/cc-config/<task>_..._model_a/` (bind-mounted from the lane dir on host).
+3. Back up the old file (`.credentials.json.bak-expired-<date>`), then `docker cp ~/.claude/.credentials.json <container>:<cc-config>/.credentials.json`; `docker exec -u root <container> chown lane:lane <cc-config>/.credentials.json && chmod 600 ...`.
+4. In the lane tmux: Esc (cancel login), C-c C-c, `./claude-dev` again; header must show "Claude Ultra". Never print token values.
+Note: host and lane then share one refresh token; if one rotates and the other drops, repeat steps 3-4. Doc: ~/Projects/mercor-johto/tools/PIPELINE.md line ~41; guard hook ~/.claude/hooks/johto_lane_login_guard.py.

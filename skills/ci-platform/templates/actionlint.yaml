@@ -1,0 +1,14 @@
+# TEMPLATE — copy to the target repo root as `actionlint.yaml`.
+#
+# Without it, actionlint reports `label "x86_64" is unknown ... [runner-label]` for every self-hosted
+# job, which trains people to ignore the linter. Listing the labels here keeps the lane's workflows
+# lint-clean so a real error stands out.
+self-hosted-runner:
+  labels:
+    - x86_64
+    # the placeholders used in the templates, plus the reference implementation's real labels
+    - <shared-pool-label>
+    - <deploy-seat-label>
+    - contabo-builder
+    - contabo-deploy
+    - mini

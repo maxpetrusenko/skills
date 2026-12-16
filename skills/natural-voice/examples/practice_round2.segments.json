@@ -1,0 +1,222 @@
+{
+ "title": "Practice run, round 2 script",
+ "source": "fixed_lines_practice.json (same 20 lines, same steps, same facts)",
+ "segments": [
+  {
+   "id": "01a",
+   "line": 0,
+   "text": "Okay, so this is a practice run. I'm going to add one value list, called Rating, to a database that already exists. It's called Demo Contacts.",
+   "delivery": "natural",
+   "relative_speed": 1.0,
+   "pause_after_ms": 450
+  },
+  {
+   "id": "01b",
+   "line": 0,
+   "text": "And then I'll check that it saved. A value list is just a set of choices that a field can offer.",
+   "delivery": "walkthrough",
+   "relative_speed": 1.0,
+   "pause_after_ms": 450
+  },
+  {
+   "id": "01c",
+   "line": 0,
+   "text": "I'm starting on the desktop with nothing open, and Demo Contacts doesn't have a Rating list yet. I'll say what I click, where it is, and why.",
+   "delivery": "walkthrough",
+   "relative_speed": 1.0,
+   "pause_after_ms": 1000
+  },
+  {
+   "id": "02",
+   "line": 1,
+   "text": "First, I click the FileMaker Pro icon in the Dock, along the bottom edge of the screen. That's the program that opens this database.",
+   "delivery": "walkthrough",
+   "relative_speed": 1.0,
+   "pause_after_ms": 800
+  },
+  {
+   "id": "03a",
+   "line": 2,
+   "text": "The Launch Center opens. In its left sidebar I click Recent, the clock icon.",
+   "delivery": "walkthrough",
+   "relative_speed": 1.0,
+   "pause_after_ms": 250
+  },
+  {
+   "id": "03b",
+   "line": 2,
+   "text": "It lists the files I opened before, and I want one of them.",
+   "delivery": "walkthrough",
+   "relative_speed": 1.0,
+   "pause_after_ms": 800
+  },
+  {
+   "id": "04",
+   "line": 3,
+   "text": "Demo Contacts is the first row, right at the top of the list. I double-click it, because that opens the existing database.",
+   "delivery": "walkthrough",
+   "relative_speed": 1.0,
+   "pause_after_ms": 1000
+  },
+  {
+   "id": "05",
+   "line": 4,
+   "text": "So, uh, now I click File in the menu bar, at the top left of the screen. The tools that define the file are kept in that menu.",
+   "delivery": "walkthrough",
+   "relative_speed": 1.0,
+   "pause_after_ms": 700
+  },
+  {
+   "id": "06",
+   "line": 5,
+   "text": "I move down to Manage, in the middle of the menu, and its submenu opens on the right. This group holds the settings of the file.",
+   "delivery": "walkthrough",
+   "relative_speed": 1.0,
+   "pause_after_ms": 700
+  },
+  {
+   "id": "07",
+   "line": 6,
+   "text": "Then I click Value Lists, the third item in the submenu. That's where the choices for fields get created.",
+   "delivery": "walkthrough",
+   "relative_speed": 1.0,
+   "pause_after_ms": 1000
+  },
+  {
+   "id": "08",
+   "line": 7,
+   "text": "The Manage Value Lists window opens, and it's empty. I click the blue New button, at the bottom left of the window, because I want to make a new list.",
+   "delivery": "walkthrough",
+   "relative_speed": 1.0,
+   "pause_after_ms": 1000
+  },
+  {
+   "id": "09a",
+   "line": 8,
+   "text": "The Edit Value List window opens. I click the Value List Name box at the top, and replace New Value List with Rating.",
+   "delivery": "walkthrough",
+   "relative_speed": 0.95,
+   "pause_after_ms": 250
+  },
+  {
+   "id": "09b",
+   "line": 8,
+   "text": "The name tells me what the list is for.",
+   "delivery": "walkthrough",
+   "relative_speed": 1.0,
+   "pause_after_ms": 800
+  },
+  {
+   "id": "10",
+   "line": 9,
+   "text": "Below that, under Values, I click the third option, Use custom values. I want to type the choices myself.",
+   "delivery": "walkthrough",
+   "relative_speed": 1.0,
+   "pause_after_ms": 800
+  },
+  {
+   "id": "11",
+   "line": 10,
+   "text": "Next I click the dark box under Use custom values, and type one to five, one per line. Those are the ratings a field will offer.",
+   "delivery": "walkthrough",
+   "relative_speed": 0.95,
+   "pause_after_ms": 800
+  },
+  {
+   "id": "12",
+   "line": 11,
+   "text": "Then I click the blue OK button, at the bottom right. That keeps the list.",
+   "delivery": "walkthrough",
+   "relative_speed": 1.0,
+   "pause_after_ms": 1000
+  },
+  {
+   "id": "13",
+   "line": 12,
+   "text": "Rating is now the first row, with the values one to five. I click the grey OK button at the bottom right of the window, and that saves the change into the file.",
+   "delivery": "walkthrough",
+   "relative_speed": 1.0,
+   "pause_after_ms": 1200
+  },
+  {
+   "id": "14",
+   "line": 13,
+   "text": "Okay, now to check the result. I click File in the menu bar again, because I want to see what the file has stored.",
+   "delivery": "steady",
+   "relative_speed": 0.85,
+   "pause_after_ms": 700
+  },
+  {
+   "id": "15",
+   "line": 14,
+   "text": "Down to Manage, in the middle of the menu, and the submenu opens on the right.",
+   "delivery": "steady",
+   "relative_speed": 0.9,
+   "pause_after_ms": 500
+  },
+  {
+   "id": "16",
+   "line": 15,
+   "text": "I click Value Lists in the submenu. This window shows every list the file contains.",
+   "delivery": "steady",
+   "relative_speed": 0.85,
+   "pause_after_ms": 1500
+  },
+  {
+   "id": "17a",
+   "line": 16,
+   "text": "The window shows the Rating list, with the values one to five next to it.",
+   "delivery": "steady",
+   "relative_speed": 0.81,
+   "pause_after_ms": 700
+  },
+  {
+   "id": "17b",
+   "line": 16,
+   "text": "So the change was saved. I click the Cancel button, at the bottom right, because I only wanted to look. I don't want to change anything.",
+   "delivery": "steady",
+   "relative_speed": 0.83,
+   "pause_after_ms": 1000
+  },
+  {
+   "id": "18",
+   "line": 17,
+   "text": "I click the red close button, at the top left corner of the Demo Contacts window. I'm finished with the database, so I close it.",
+   "delivery": "walkthrough",
+   "relative_speed": 1.0,
+   "pause_after_ms": 800
+  },
+  {
+   "id": "19",
+   "line": 18,
+   "text": "Last, I click FileMaker Pro in the menu bar at the top left, and choose Quit FileMaker Pro, at the bottom of the menu. That closes the application normally.",
+   "delivery": "walkthrough",
+   "relative_speed": 1.0,
+   "pause_after_ms": 1000
+  },
+  {
+   "id": "20a",
+   "line": 19,
+   "text": "So, to recap. I opened the existing Demo Contacts database from the Recent list. I went to File, Manage, Value Lists, and made a list called Rating, with the values one to five.",
+   "delivery": "steady",
+   "relative_speed": 0.83,
+   "pause_after_ms": 700
+  },
+  {
+   "id": "20b",
+   "line": 19,
+   "text": "Then I verified it on screen. When I opened Value Lists again, the Rating list was in the window, with those five values. The change is saved in the file, and I didn't touch anything else.",
+   "delivery": "steady",
+   "relative_speed": 0.79,
+   "pause_after_ms": 700
+  },
+  {
+   "id": "20c",
+   "line": 19,
+   "text": "That's how I'd narrate each step of a real task. What I click, where it is, and why.",
+   "delivery": "steady",
+   "relative_speed": 0.79,
+   "pause_after_ms": 0
+  }
+ ]
+}

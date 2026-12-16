@@ -1,0 +1,14 @@
+#!/bin/bash
+# dawn-rehearse sync <timeline-RUN.jsonl> [--out sync.html]   score a rehearsal timeline (sync_check.py)
+# dawn-rehearse run [rehearse.py args]                        voicecue/Textream read-through (rehearse.py, writes rehearsal/timeline-<run>.jsonl)
+# Task-agnostic: DAWN_VOICECUE_DIR (default /Users/maxpetrusenko/dawn-voicecue/task/demo/voicecue). First output line = Skill proof.
+D="${DAWN_VOICECUE_DIR:-/Users/maxpetrusenko/dawn-voicecue/task/demo/voicecue}"
+c="$1"; shift
+case "$c" in
+  sync) [ -f "$1" ] || { echo "dawn-rehearse ✗ no timeline $1"; exit 2; }
+        out=$(python3 "$D/sync_check.py" "$@"); rc=$?
+        if [ $rc -eq 0 ]; then echo "dawn-rehearse ✓ sync_check PASS $1"; else echo "dawn-rehearse ✗ sync_check FAIL $1"; fi
+        echo "$out"; exit $rc ;;
+  run) cd "$D" && exec python3 rehearse.py "$@" ;;
+  *) echo "usage: dawn-rehearse sync <timeline.jsonl> | run [args]"; exit 2 ;;
+esac

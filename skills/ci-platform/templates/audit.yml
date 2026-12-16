@@ -1,0 +1,134 @@
+# TEMPLATE — the untested-landing audit. JOB FRAGMENT: paste under `jobs:` in
+# templates/build-push-image.yml. Extracted from the working TantraStudio `audit-untested-landing`.
+# Replace every <PLACEHOLDER>.
+#
+# WHAT IT IS FOR: the silent deploy gap. A post-landing `verify` failure SKIPS the build and the
+# deploy job, so trunk moves and production does not — and nothing goes red about it. This job
+# reports those landings, with evidence, as one deduped issue.
+#
+# It is ARMED WITH THE GATE (DEPLOY_LANE_ENFORCED): before the lane exists every main push is
+# "outside the lane" by definition, so an ungated audit would pin an issue open and refresh it on
+# every landing from day one. Arming the build gate arms this in the same move.
+  audit-untested-landing:
+    name: Audit untested landing on main
+    needs: build-push
+    # `always()` is load-bearing: with a `needs:` in place, a skipped or failed dependency normally
+    # skips this job too — and "the build was skipped" is precisely the case it exists to report.
+    if: ${{ always() && vars.DEPLOY_LANE_ENFORCED == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    # The SHARED pool, deliberately NOT the deploy seat: a bookkeeping job must never sit in the
+    # single deploy slot ahead of a deploy.
+    runs-on: [self-hosted, linux, x86_64, <shared-pool-label>]
+    timeout-minutes: 10
+    permissions:
+      contents: read        # read the commit + tree it reports on
+      pull-requests: read   # find the source PR / queue candidate
+      packages: read        # read the image digest for the landed sha (non-fatal if absent)
+      issues: write         # open / comment on the tracking issue
+    steps:
+      - name: Collect the landing evidence record
+        # The issue must be enough evidence to reconstruct what happened, not just an alert: landed
+        # commit + tree, actor, event, source PR, queue candidate sha + tree, image digest, run.
+        # INLINE on purpose — this job has no checkout, so a script file would not be here.
+        # Every lookup is non-fatal: a missing field prints 'unknown', because a bookkeeping job must
+        # never go red for a report it had to write.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_NAME: <owner>/<image>          # APP-SPECIFIC, lowercase
+        run: |
+          set -uo pipefail
+          api="${GITHUB_API_URL:-https://api.github.com}"
+          repo="${GITHUB_REPOSITORY:-}"
+          ev="${RUNNER_TEMP}/landing-evidence.md"
+          unknown=unknown
+          : > "${ev}"
+          add() { printf '%s\n' "$1" >> "${ev}"; }
+          gh_api() { curl -sf -H "Authorization: Bearer ${GH_TOKEN}" -H 'Accept: application/vnd.github+json' "$1" 2>/dev/null || true; }
+          if [ -z "${repo}" ] || [ -z "${GITHUB_SHA:-}" ]; then
+            add "- evidence collection skipped: GITHUB_REPOSITORY/GITHUB_SHA are unset"
+          else
+            sha="${GITHUB_SHA}"
+            landed_tree="$(gh_api "${api}/repos/${repo}/git/commits/${sha}" | jq -r '.tree.sha // empty' 2>/dev/null)"
+            [ -n "${landed_tree:-}" ] || landed_tree="${unknown}"
+            add "- landed main commit: \`${sha}\`"
+            add "- landed tree: \`${landed_tree}\`"
+            add "- actor: \`${GITHUB_ACTOR:-$unknown}\` (event \`${GITHUB_EVENT_NAME:-$unknown}\`)"
+            add "- workflow run: ${GITHUB_SERVER_URL:-https://github.com}/${repo}/actions/runs/${GITHUB_RUN_ID:-$unknown}"
+            pr_json="$(gh_api "${api}/repos/${repo}/commits/${sha}/pulls")"
+            pr_number="$(printf '%s' "${pr_json:-[]}" | jq -r 'if type=="array" and length>0 then .[0].number else empty end' 2>/dev/null)"
+            if [ -n "${pr_number:-}" ]; then
+              cand_sha="$(printf '%s' "${pr_json}" | jq -r '.[0].head.sha // empty' 2>/dev/null)"
+              add "- source PR: [#${pr_number}]($(printf '%s' "${pr_json}" | jq -r '.[0].html_url // empty'))"
+              add "- queue candidate sha: \`${cand_sha:-$unknown}\`"
+              if [ -n "${cand_sha:-}" ] && [ "${cand_sha}" != "${sha}" ]; then
+                cand_tree="$(gh_api "${api}/repos/${repo}/git/commits/${cand_sha}" | jq -r '.tree.sha // empty' 2>/dev/null)"
+                add "- queue candidate tree: \`${cand_tree:-$unknown}\`"
+                if [ "${cand_tree:-}" = "${landed_tree}" ] && [ "${cand_tree}" != "${unknown}" ]; then
+                  add "- tree identity: **MATCH** - the landed tree IS the verified candidate tree."
+                else
+                  add "- tree identity: **MISS** - main carries a tree no run ever verified."
+                fi
+              fi
+            else
+              add "- source PR: none found (raw push, or the PR link is not backfilled yet)"
+            fi
+            ghcr_tok="$(curl -sf -u "${GITHUB_ACTOR:-x}:${GH_TOKEN}" "https://ghcr.io/token?service=ghcr.io&scope=repository:${IMAGE_NAME}:pull" 2>/dev/null | jq -r '.token // empty' 2>/dev/null)"
+            digest="${unknown}"
+            if [ -n "${ghcr_tok:-}" ]; then
+              digest="$(curl -sf -o /dev/null -D - -H "Authorization: Bearer ${ghcr_tok}" \
+                  -H 'Accept: application/vnd.oci.image.index.v1+json' \
+                  -H 'Accept: application/vnd.docker.distribution.manifest.list.v2+json' \
+                  -H 'Accept: application/vnd.docker.distribution.manifest.v2+json' \
+                  "https://ghcr.io/v2/${IMAGE_NAME}/manifests/${sha}" 2>/dev/null \
+                | tr -d '\r' | awk 'tolower($1)=="docker-content-digest:"{print $2}' | head -1)"
+              [ -n "${digest:-}" ] || digest="${unknown}"
+            fi
+            add "- image digest for \`${sha}\`: \`${digest}\`"
+          fi
+          echo "::group::landing evidence"; cat "${ev}"; echo "::endgroup::"
+          exit 0
+
+      - name: Open or refresh the 'untested landing on main' issue
+        # The workflow's own token, no PAT. `continue-on-error` because a reporting job must not fail
+        # the run it is reporting on.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          LANE_ACTORS: ${{ vars.DEPLOY_LANE_ACTORS }}
+        run: |
+          set -uo pipefail          # deliberately NOT -e: every failure below is handled
+          # The build gate's expression, verbatim, in shell: both sides comma-padded so a short actor
+          # name cannot match a longer lane entry. Spaces are deliberately NOT stripped, so warn.
+          case ",${LANE_ACTORS}," in
+            *" "*) echo "::warning::DEPLOY_LANE_ACTORS contains a space; entries must be comma-separated with NO spaces ('a[bot],b[bot]')." ;;
+          esac
+          case ",${LANE_ACTORS}," in
+            *",${GITHUB_ACTOR},"*) echo "actor '${GITHUB_ACTOR}' is a declared lane actor - nothing to report"; exit 0 ;;
+          esac
+          commit_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}"
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          echo "::warning::main moved to ${GITHUB_SHA} outside the landing lane (actor '${GITHUB_ACTOR}', lane actors '${LANE_ACTORS:-<unset>}') - ${commit_url}"
+          if ! command -v gh >/dev/null 2>&1; then
+            echo "::warning::gh is not installed on this runner; the issue could not be opened or refreshed."
+            exit 0
+          fi
+          title='untested landing on main'
+          evidence="$(cat "${RUNNER_TEMP}/landing-evidence.md" 2>/dev/null || true)"
+          body="main moved outside the landing lane, so this commit was never verified before it landed.
+
+          ### Landing evidence
+          ${evidence}
+
+          ### What to do
+          Re-land it through the merge queue so the candidate commit is verified before it reaches
+          main, or confirm the fields above are a deliberate hotfix and close this."
+          # DEDUPE by exact title (search also matches body text; a second issue is the failure mode
+          # this job exists to avoid).
+          existing="$(gh issue list --state open --limit 100 --search 'in:title "untested landing on main"' \
+            --json number,title --jq '.[] | select(.title == "untested landing on main") | .number' 2>/dev/null | head -1 || true)"
+          if [ -n "${existing}" ]; then
+            gh issue comment "${existing}" --body "${body}" || echo "::warning::could not comment on issue #${existing}"
+          else
+            gh issue create --title "${title}" --body "${body}" || echo "::warning::could not open the tracking issue"
+          fi
+          exit 0

@@ -1,0 +1,51 @@
+---
+name: linkedin-dm-lane-ops
+description: Use when running the LinkedIn dm-calendar cron lane.
+---
+
+# LinkedIn dm-calendar lane (worker-3-dms) operations
+
+Recurring cron lane on the mini: LinkedIn DMs — per-DM subagents, recruiter handling, calls only in calendar-confirmed 10:00-13:00 ET slots. Stay in this lane; never do worker-1/worker-2 work.
+
+## Auth gate (always first)
+- Discover sessions: `agent-browser session list`; prefer `maxpetrusenkoagent-mini`, then `default`.
+- 2 real connection attempts max: `snapshot -i` → `open https://www.linkedin.com/messaging/` → wait ~7s → `eval` x2 (~4s apart) → value-safe cookie-names probe → `snapshot -i`.
+- Authenticated = lands on linkedin.com with no /login, /authwall, checkpoint, chrome-error, ERR_TOO_MANY_REDIRECTS or HTTP 429, and the messaging thread list renders.
+- If both attempts fail: write the blocker proof and finish. Do not spawn DM subagents and do not fabricate DM work.
+- NEVER re-inject the stale fallback cookie files (`~/.linkedin-mcp/linkedin-cookies.json`, `linkedin-li-at.txt`) — proven dead. NEVER print cookie/token values; cookie NAMES only.
+
+## Sending a DM (proven 2026-10-25, extended 2026-10-26 w/ raw CDP)
+- `agent-browser fill div.msg-form__contenteditable "<text>"` does NOT update LinkedIn's React state: the text appears but `button.msg-form__send-button` stays `disabled` and the click is a silent no-op (composer then clears, nothing lands).
+- Setting `textContent` + dispatching `InputEvent('input')` also fails - `innerText` shows the text but Send stays disabled.
+- What works: focus the composer, then send **`Input.insertText`** over raw CDP. Send flips to enabled immediately. `agent-browser keyboard type '<text>'` is the equivalent when driving the CLI.
+- Verify composition by comparing **whitespace-normalized** `textContent` (`re.sub(r'\s+',' ',s).strip()`); raw `textContent` drops blank lines, so a literal comparison always fails and tempts you to "fix" working text.
+- **Keep DM bodies to ONE paragraph.** A `\n\n` break collapses in the composer and lands as `...moving.Best, Max` (no space). Single-paragraph bodies render predictably.
+- Treat a cleared composer with an unchanged message count as a FAILED send, not a success.
+- Guard before send: `location.href` contains the thread id AND `.msg-entity-lockup__entity-title` starts with the recipient name AND the newest pane message is theirs.
+- Working sequence: focus composer -> selectAll+delete -> `Input.insertText` -> require normalized match AND `btnDisabled === false` -> re-check URL+name -> click send -> wait 6s -> re-open the thread URL -> confirm our text is the newest `[class*="message-list__event"]` and the composer is empty.
+
+## Ports on the mini (2026-10)
+- 9334 = the LinkedIn-authenticated chrome-work clone (use this). 9333 = Instagram. The preflight's `sufs`/`default` sessions are not LinkedIn — judge auth on the live tab, not the session list.
+- The DM list may render only ~10 conversations with skeleton placeholders; **scroll the list `<ul>` to the bottom repeatedly** to load the real total (~120). New replies still surface at the top, so a 10-thread top scan catches new inbound — but scroll before claiming "that's the whole inbox".
+- **Thread ids are NOT in the messaging DOM** (no anchors, no data-attrs): `li.msg-conversation-listitem` rows carry only name/time/snippet. To act, open `https://www.linkedin.com/messaging/thread/<thread_id>/` from state.
+- The list snippet is often the InMail **subject line**, not the last message text. Never infer direction (`You:` vs `Name:`) for InMail threads from the snippet — open the thread.
+- Voyager REST is dead: `/voyager/api/messaging/conversations` returns 500/400 in-page. Do not build on it; drive the UI.
+
+## Evidence (into `state/linkedin-daily-runs/<date>/`)
+Save raw captures as `w3-attempts-<session>.txt`, `w3-snap-<session>.txt`, `w3-cookie-names.txt`, `w3-cookie-names.py`, `w3-evidence-index.txt`; back up the pre-update state as `w3-linkedin-dm-state.bak.json`.
+
+## Durable updates after any run (blocked or not)
+Use Python `json` load/dump (indent=2, ensure_ascii=False). The state file is ~90KB — never hand-edit.
+
+1. `state/linkedin-dm-state.json`: set `blocker.attempts` = this run's records; append the same records to `blocker_history_attempts`; update `blocked_at`, `reason`, `last_run_id`, `run_id`, `updated_at`, `proof_path`, `proof_markdown_path`, `warm_referrals_snapshot`, `review_needed` (day count), `skipped_with_reason`.
+2. Proof JSON `<run_id>-dm-calendar.json`: start from that day's preflight JSON; set `target_state` = the ENTIRE updated state object; copy run fields to the top level from state — EXCEPT `evidence_paths`, which exists ONLY on the proof file (state has no such key; copying from state raises KeyError).
+3. `queue-status.json` → `lanes.linkedin_dm_calendar`: status, updated_at, run_id, proof paths, counters, blocker (incl. attempts). Leave other lanes untouched.
+4. `outreach-dashboard.md`: append a `<!-- LINKEDIN_DM_LANE_<date>_BEGIN --> … <!-- LINKEDIN_DM_LANE_<date>_END -->` block.
+5. `scripts/daily/<date>.md` is preflight-owned — do not edit.
+
+## Verify before finishing
+Reload every written JSON and assert: history grew by exactly the new attempts, `proof.target_state == state`, `proof.blocker == state.blocker`, all `evidence_paths` exist, queue-status run_id/timestamps match, dashboard marker present. If a write script crashes midway, reload from disk and check which writes landed before re-running (the bak file makes this safe).
+
+## Context
+- Blocked-since anchor for the auth blocker: 2026-08-19. Daily attempts continue until the unblock condition is met (messaging page renders authenticated in `maxpetrusenkoagent-mini`).
+- Durable state: `state/linkedin-dm-state.json`; preflight script: `scripts/linkedin_daily_dm_calendar.py`.
