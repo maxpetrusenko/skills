@@ -563,6 +563,7 @@ def validate_skill_content_detailed(
         slug=slug,
         exempt_slugs=SLOP_EXEMPT_SLUGS,
         source=f"skills/{slug}/SKILL.md",
+        surface="skill",
     )
     for finding in lint_res.blocks:
         errors.append(f"slop_lint line {finding.line} [{finding.rule}]: {finding.message}")

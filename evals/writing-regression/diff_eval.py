@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Lint and diff before/after output directories across skill version bumps.
+"""Lint and diff before/after output directories across skill version bumps,
+or run the held-out human vs AI-slop calibration suite (--held-out).
 
 Stdlib only. Imports ../../scripts/slop_lint.py for deterministic BLOCK/WARN checks
 and computes basic rhythm metrics (word count, sentence count, mean/stdev words
@@ -95,12 +96,141 @@ def load_prompt_ids(prompts_path: Path | None) -> dict[str, dict[str, str]]:
     return out
 
 
+DEFAULT_HELD_OUT_DIR = Path(__file__).resolve().parent / "held-out"
+
+
+def load_jsonl(path: Path) -> list[dict[str, str]]:
+    items: list[dict[str, str]] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        items.append(json.loads(line))
+    return items
+
+
+def run_held_out(held_out_dir: Path, as_json: bool) -> int:
+    human_path = held_out_dir / "human.jsonl"
+    ai_path = held_out_dir / "ai.jsonl"
+    if not human_path.is_file():
+        print(f"ERROR: missing held-out file: {human_path}", file=sys.stderr)
+        return 2
+    if not ai_path.is_file():
+        print(f"ERROR: missing held-out file: {ai_path}", file=sys.stderr)
+        return 2
+
+    human_items = load_jsonl(human_path)
+    ai_items = load_jsonl(ai_path)
+
+    def eval_split(items: list[dict[str, str]], split_name: str) -> dict[str, object]:
+        rows: list[dict[str, object]] = []
+        blocked = 0
+        warned = 0
+        any_caught = 0
+        for item in items:
+            item_id = item.get("id", "?")
+            surface = item.get("surface", "docs")
+            text = item.get("text", "")
+            res = slop_lint.lint_text(
+                text,
+                source=f"{split_name}:{item_id}",
+                surface=surface,
+            )
+            has_block = len(res.blocks) > 0
+            has_warn = len(res.warns) > 0
+            if has_block:
+                blocked += 1
+            if has_warn:
+                warned += 1
+            if has_block or has_warn:
+                any_caught += 1
+            rows.append(
+                {
+                    "id": item_id,
+                    "surface": surface,
+                    "genre": item.get("genre", ""),
+                    "blocks": len(res.blocks),
+                    "warns": len(res.warns),
+                    "block_rules": [f.rule for f in res.blocks],
+                    "warn_rules": [f.rule for f in res.warns],
+                }
+            )
+        total = len(items)
+        return {
+            "total": total,
+            "blocked": blocked,
+            "warned": warned,
+            "any_caught": any_caught,
+            "block_rate": round((blocked / total) * 100.0, 2) if total else 0.0,
+            "warn_rate": round((warned / total) * 100.0, 2) if total else 0.0,
+            "any_catch_rate": round((any_caught / total) * 100.0, 2) if total else 0.0,
+            "rows": rows,
+        }
+
+    human_eval = eval_split(human_items, "human")
+    ai_eval = eval_split(ai_items, "ai")
+
+    payload = {
+        "held_out_dir": str(held_out_dir),
+        "human_false_block_rate": human_eval["block_rate"],
+        "human_warn_rate": human_eval["warn_rate"],
+        "ai_block_rate": ai_eval["block_rate"],
+        "ai_any_catch_rate": ai_eval["any_catch_rate"],
+        "human": human_eval,
+        "ai": ai_eval,
+    }
+
+    if as_json:
+        print(json.dumps(payload, indent=2))
+    else:
+        print(f"Held-out eval: {held_out_dir}")
+        print(
+            f"  human_false_block_rate: {human_eval['blocked']}/{human_eval['total']} "
+            f"= {human_eval['block_rate']:.1f}%"
+        )
+        print(
+            f"  human_warn_rate:        {human_eval['warned']}/{human_eval['total']} "
+            f"= {human_eval['warn_rate']:.1f}%"
+        )
+        print(
+            f"  ai_block_rate:          {ai_eval['blocked']}/{ai_eval['total']} "
+            f"= {ai_eval['block_rate']:.1f}%"
+        )
+        print(
+            f"  ai_any_catch_rate:      {ai_eval['any_caught']}/{ai_eval['total']} "
+            f"= {ai_eval['any_catch_rate']:.1f}%"
+        )
+        human_blocks = [r for r in human_eval["rows"] if r["blocks"] > 0]
+        if human_blocks:
+            print("\nHuman false BLOCKs:")
+            for r in human_blocks:
+                print(f"  - {r['id']} ({r['surface']}): {r['block_rules']}")
+        ai_misses = [r for r in ai_eval["rows"] if r["blocks"] == 0 and r["warns"] == 0]
+        if ai_misses:
+            print("\nAI missed items (0 BLOCK, 0 WARN):")
+            for r in ai_misses:
+                print(f"  - {r['id']} ({r['surface']})")
+
+    return 1 if human_eval["blocked"] > 0 else 0
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Lint and diff before/after writing regression outputs."
+        description="Lint and diff before/after writing regression outputs, or run --held-out eval."
     )
-    parser.add_argument("before_dir", type=Path, help="Baseline output directory.")
-    parser.add_argument("after_dir", type=Path, help="Candidate output directory.")
+    parser.add_argument("before_dir", nargs="?", type=Path, help="Baseline output directory.")
+    parser.add_argument("after_dir", nargs="?", type=Path, help="Candidate output directory.")
+    parser.add_argument(
+        "--held-out",
+        action="store_true",
+        help="Run held-out human vs AI-slop calibration eval.",
+    )
+    parser.add_argument(
+        "--held-out-dir",
+        type=Path,
+        default=DEFAULT_HELD_OUT_DIR,
+        help=f"Directory containing human.jsonl and ai.jsonl (default: {DEFAULT_HELD_OUT_DIR}).",
+    )
     parser.add_argument(
         "--prompts",
         type=Path,
@@ -130,6 +260,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.held_out:
+        return run_held_out(args.held_out_dir, args.as_json)
+
+    if not args.before_dir or not args.after_dir:
+        print("ERROR: before_dir and after_dir are required unless --held-out is set.", file=sys.stderr)
+        return 2
     if not args.before_dir.is_dir():
         print(f"ERROR: before_dir not found: {args.before_dir}", file=sys.stderr)
         return 2

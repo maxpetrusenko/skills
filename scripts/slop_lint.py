@@ -12,23 +12,41 @@ Severity tiers:
       "Love this!", "Spot on!", "That's a great question")
     - Banned AI-slop buzzwords (delve, tapestry, leverage, seamless, robust,
       elevate, game-changer, paradigm shift, holistic, underscore, foster, nuanced)
+    - Tricolon summary closers ("confirm/verify/ensure/deliver/check X, Y, and Z")
+    - Sequential step wrappers ("From there I'll", "Once that's in, I'll",
+      "Next, I'll", "Finally, I'll")
 
   WARN (non-blocking by default; printed as WARN:):
     - Heuristic Rule-of-Three lists (comma-separated 3-item abstract noun/clause triads)
     - Balanced concession clauses ("While ..., ...")
     - Mic-drop closers ("And that's the point.", "That's the real takeaway.", "Full stop.")
     - Copywriter idioms ("Here's the thing:", "Let's unpack", "At the end of the day")
+    - Prose-rhythm checks (ONLY on email, medium, studio, docs when >= 60 words):
+      comma density > 5.5/100w, marathon sentence > 32w, flat sentence rhythm
+      (SD < 5.0w when >= 4 sentences), or zero short (<12w) sentence in >= 80w blocks
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Iterable
+
+VALID_SURFACES: tuple[str, ...] = (
+    "email",
+    "x",
+    "slack",
+    "medium",
+    "studio",
+    "docs",
+    "skill",
+)
+RHYTHM_SURFACES: frozenset[str] = frozenset({"email", "medium", "studio", "docs"})
 
 # ---------------------------------------------------------------------------
 # Data structures
@@ -50,6 +68,7 @@ class LintResult:
     source: str
     slug: str | None
     findings: list[Finding]
+    surface: str = "docs"
 
     @property
     def blocks(self) -> list[Finding]:
@@ -140,6 +159,22 @@ BANNED_BUZZWORD_RE = re.compile(
     r"\b(" + "|".join(re.escape(w) for w in BANNED_BUZZWORDS) + r")\b",
     re.IGNORECASE,
 )
+
+# BLOCK: Tricolon summary closers.
+TRICOLON_CLOSER_RE = re.compile(
+    r"\b(?:confirm|verify|ensure|deliver|check)\s+[^.!?\n]+,\s+[^.!?\n]+,\s+and\s+[^.!?\n]+[.!?]?\s*$",
+    re.IGNORECASE,
+)
+
+# BLOCK: Sequential step wrappers.
+SEQUENTIAL_WRAPPER_RE = re.compile(
+    r"\b(?:From\s+there\s+I(?:'|\u2019)ll|Once\s+that(?:'|\u2019)s\s+in,\s*I(?:'|\u2019)ll|"
+    r"Next,\s*I(?:'|\u2019)ll|Finally,\s*I(?:'|\u2019)ll)\b",
+    re.IGNORECASE,
+)
+
+WORD_RE = re.compile(r"[A-Za-z0-9]+(?:['\u2019-][A-Za-z0-9]+)*")
+SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n+")
 
 # WARN: Heuristic Rule-of-Three lists (comma-separated 3-item abstract noun/clause triads).
 ABSTRACT_SUFFIX_RE = re.compile(
@@ -247,14 +282,141 @@ def _is_inside_quotes(line: str, start: int, end: int) -> bool:
 # ---------------------------------------------------------------------------
 
 
+def _lint_prose_rhythm(
+    lines: list[str],
+    *,
+    surface: str,
+    source: str,
+) -> list[Finding]:
+    """WARN-only prose-rhythm checks for long-form surfaces when >= 60 words."""
+    if surface not in RHYTHM_SURFACES:
+        return []
+
+    prose_lines: list[tuple[int, str]] = []
+    for idx, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("#"):
+            continue
+        if stripped.startswith("|") and stripped.endswith("|"):
+            continue
+        cleaned = re.sub(r"^\s*(?:>\s*|[-*+]\s+|\d+\.\s+)", "", stripped)
+        if cleaned:
+            prose_lines.append((idx, cleaned))
+
+    if not prose_lines:
+        return []
+
+    full_prose = "\n".join(text for _, text in prose_lines)
+    words = WORD_RE.findall(full_prose)
+    word_count = len(words)
+    if word_count < 60:
+        return []
+
+    findings: list[Finding] = []
+    first_line = prose_lines[0][0]
+
+    # 1. Comma density > 5.5 / 100w.
+    comma_count = full_prose.count(",")
+    commas_per_100w = (comma_count / word_count) * 100.0
+    if commas_per_100w > 5.5:
+        findings.append(
+            Finding(
+                severity="WARN",
+                rule="rhythm:comma-density",
+                line=first_line,
+                match=f"{commas_per_100w:.1f}/100w",
+                message=(
+                    f"High comma density ({commas_per_100w:.1f} per 100w; "
+                    f"{comma_count} commas in {word_count} words, threshold > 5.5)."
+                ),
+                source=source,
+            )
+        )
+
+    # Split into sentences while preserving approximate starting line numbers.
+    sentences: list[tuple[int, str, int]] = []
+    for line_no, text in prose_lines:
+        for sent in SENTENCE_SPLIT_RE.split(text):
+            s = sent.strip()
+            if not s:
+                continue
+            wcount = len(WORD_RE.findall(s))
+            if wcount > 0:
+                sentences.append((line_no, s, wcount))
+
+    # 2. Marathon sentence > 32 words.
+    for line_no, sent, wcount in sentences:
+        if wcount > 32:
+            snippet = sent[:80] + ("..." if len(sent) > 80 else "")
+            findings.append(
+                Finding(
+                    severity="WARN",
+                    rule="rhythm:marathon-sentence",
+                    line=line_no,
+                    match=snippet,
+                    message=f"Marathon sentence ({wcount} words, threshold > 32): {snippet!r}",
+                    source=source,
+                )
+            )
+
+    sent_lengths = [wcount for _, _, wcount in sentences]
+
+    # 3a. Flat sentence rhythm (SD < 5.0w when >= 4 sentences).
+    if len(sent_lengths) >= 4:
+        mean_w = sum(sent_lengths) / len(sent_lengths)
+        var = sum((n - mean_w) ** 2 for n in sent_lengths) / len(sent_lengths)
+        stdev_w = math.sqrt(var)
+        if stdev_w < 5.0:
+            findings.append(
+                Finding(
+                    severity="WARN",
+                    rule="rhythm:flat-cadence",
+                    line=first_line,
+                    match=f"SD={stdev_w:.2f}w",
+                    message=(
+                        f"Flat sentence rhythm (SD={stdev_w:.2f}w across "
+                        f"{len(sent_lengths)} sentences, threshold < 5.0w)."
+                    ),
+                    source=source,
+                )
+            )
+
+    # 3b. Zero short (<12w) sentence in >= 80w blocks.
+    if word_count >= 80 and sent_lengths and all(n >= 12 for n in sent_lengths):
+        findings.append(
+            Finding(
+                severity="WARN",
+                rule="rhythm:no-short-sentence",
+                line=first_line,
+                match=f"min={min(sent_lengths)}w",
+                message=(
+                    f"No short sentence (<12w) in {word_count}-word block "
+                    f"(shortest sentence is {min(sent_lengths)} words)."
+                ),
+                source=source,
+            )
+        )
+
+    return findings
+
+
 def lint_text(
     text: str,
     *,
     slug: str | None = None,
     exempt_slugs: Iterable[str] = (),
     source: str = "<stdin>",
+    surface: str = "docs",
 ) -> LintResult:
     """Lint prose text and return a LintResult with BLOCK and WARN findings."""
+    resolved_surface = surface.strip().lower() if surface else "docs"
+    if resolved_surface not in VALID_SURFACES:
+        raise ValueError(
+            f"Unsupported surface {surface!r}; expected one of {', '.join(VALID_SURFACES)}"
+        )
+
     resolved_slug = slug if slug is not None else infer_slug(text, source)
     exempt_set = {s.strip().lower() for s in exempt_slugs if s and s.strip()}
     is_exempt = bool(resolved_slug and resolved_slug.lower() in exempt_set)
@@ -338,6 +500,40 @@ def lint_text(
                     )
                 )
 
+        # 4b. BLOCK: Tricolon summary closers.
+        if not is_table and not is_heading:
+            for m in TRICOLON_CLOSER_RE.finditer(line):
+                if is_exempt and _is_inside_quotes(line, m.start(), m.end()):
+                    continue
+                snippet = m.group(0).strip()[:80]
+                findings.append(
+                    Finding(
+                        severity="BLOCK",
+                        rule="tricolon-summary-closer",
+                        line=idx,
+                        match=snippet,
+                        message=f"Tricolon summary closer: {snippet!r}",
+                        source=source,
+                    )
+                )
+
+        # 4c. BLOCK: Sequential step wrappers.
+        if not is_table and not is_heading:
+            for m in SEQUENTIAL_WRAPPER_RE.finditer(line):
+                if is_exempt and _is_inside_quotes(line, m.start(), m.end()):
+                    continue
+                snippet = m.group(0).strip()
+                findings.append(
+                    Finding(
+                        severity="BLOCK",
+                        rule="sequential-step-wrapper",
+                        line=idx,
+                        match=snippet,
+                        message=f"Sequential step wrapper: {snippet!r}",
+                        source=source,
+                    )
+                )
+
         # 5. WARN: Heuristic Rule-of-Three lists.
         if not is_table and not is_heading:
             for m in RULE_OF_THREE_RE.finditer(line):
@@ -411,7 +607,16 @@ def lint_text(
 
         prev_blank = False
 
-    return LintResult(source=source, slug=resolved_slug, findings=findings)
+    findings.extend(
+        _lint_prose_rhythm(lines, surface=resolved_surface, source=source)
+    )
+
+    return LintResult(
+        source=source,
+        slug=resolved_slug,
+        findings=findings,
+        surface=resolved_surface,
+    )
 
 
 def lint_file(
@@ -419,10 +624,17 @@ def lint_file(
     *,
     slug: str | None = None,
     exempt_slugs: Iterable[str] = (),
+    surface: str = "docs",
 ) -> LintResult:
     """Read a UTF-8 file and lint its contents."""
     text = path.read_text(encoding="utf-8")
-    return lint_text(text, slug=slug, exempt_slugs=exempt_slugs, source=str(path))
+    return lint_text(
+        text,
+        slug=slug,
+        exempt_slugs=exempt_slugs,
+        source=str(path),
+        surface=surface,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -450,6 +662,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         dest="exempt_slugs",
         default=[],
         help="Exempt slug from banned-buzzword checks (repeatable, e.g. --exempt-slug unslop).",
+    )
+    parser.add_argument(
+        "--surface",
+        choices=VALID_SURFACES,
+        default="docs",
+        help="Target prose surface (default: docs). Rhythm WARNs run only on email, medium, studio, docs.",
     )
     parser.add_argument(
         "--warn-only",
@@ -486,6 +704,7 @@ def main(argv: list[str] | None = None) -> int:
                     slug=args.slug,
                     exempt_slugs=exempt_slugs,
                     source="<stdin>",
+                    surface=args.surface,
                 )
             )
         else:
@@ -498,6 +717,7 @@ def main(argv: list[str] | None = None) -> int:
                     p,
                     slug=args.slug if len(targets) == 1 else None,
                     exempt_slugs=exempt_slugs,
+                    surface=args.surface,
                 )
             )
 
@@ -513,6 +733,7 @@ def main(argv: list[str] | None = None) -> int:
                 {
                     "source": r.source,
                     "slug": r.slug,
+                    "surface": r.surface,
                     "ok": r.passed,
                     "block_count": len(r.blocks),
                     "warn_count": len(r.warns),
