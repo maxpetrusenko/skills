@@ -29,6 +29,12 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+import slop_lint  # noqa: E402
+
 NOTION_API_BASE = "https://api.notion.com/v1"
 NOTION_VERSION = "2022-06-28"
 DEFAULT_SKILLS_DB_ID = "438272b5-6797-8138-9744-ee41d373bdd2"
@@ -41,46 +47,8 @@ GENERATED_COMMENT_RE = re.compile(
     r"^<!--\s*GENERATED FROM NOTION\b.*?-->\s*\n?", re.MULTILINE
 )
 
-# Banned AI-slop words (checked in prose outside YAML frontmatter & fenced code blocks).
-# Exempt for slug == "unslop" since that skill documents banned words.
-BANNED_SLOP_WORDS = (
-    "delve",
-    "delving",
-    "tapestry",
-    "leverage",
-    "leveraging",
-    "seamless",
-    "seamlessly",
-    "robust",
-    "elevate",
-    "elevating",
-    "game-changer",
-    "paradigm",
-    "synergy",
-    "holistic",
-    "multifaceted",
-    "testament",
-    "pivotal",
-    "foster",
-    "fostering",
-    "streamline",
-    "cutting-edge",
-)
-BANNED_SLOP_WORD_RE = re.compile(
-    r"\b(" + "|".join(re.escape(w) for w in BANNED_SLOP_WORDS) + r")\b",
-    re.IGNORECASE,
-)
-BANNED_SLOP_PHRASES = (
-    (
-        "not-just-its",
-        re.compile(r"\bnot\s+just\b[^.\n]{1,80},?\s*(?:it['’]s|it\s+is)\b", re.IGNORECASE),
-    ),
-    (
-        "not-only-but-also",
-        re.compile(r"\bnot\s+only\b[^.\n]{1,80}\bbut\s+also\b", re.IGNORECASE),
-    ),
-)
-MAX_EM_DASHES = 2
+# Exempt slug == "unslop" from banned-buzzword false positives since it documents bans.
+SLOP_EXEMPT_SLUGS = frozenset({"unslop"})
 
 
 class PublishError(RuntimeError):
@@ -563,25 +531,15 @@ def insert_generated_comment(content: str, page_id: str, version: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _strip_frontmatter_and_code(md: str) -> str:
-    """Return prose-only text (strip YAML frontmatter, HTML comments, fenced code)."""
-    text = md.removeprefix("\ufeff").replace("\r\n", "\n")
-    if text.startswith("---\n"):
-        m = re.search(r"\n---\s*\n", text[3:])
-        if m:
-            text = text[3 + m.end() :]
-    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
-    text = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
-    text = re.sub(r"`[^`\n]+`", "", text)
-    return text
-
-
-def validate_skill_content(slug: str, content: str, char_limit: int) -> list[str]:
-    """Return a list of validation error strings (empty list == PASS)."""
+def validate_skill_content_detailed(
+    slug: str, content: str, char_limit: int
+) -> tuple[list[str], list[str]]:
+    """Return (errors, warnings) where errors fail publish and warnings are printed only."""
     errors: list[str] = []
+    warnings: list[str] = []
     if not content.strip():
         errors.append("rendered content is empty")
-        return errors
+        return errors, warnings
 
     char_count = len(content)
     if char_count > char_limit:
@@ -599,26 +557,24 @@ def validate_skill_content(slug: str, content: str, char_limit: int) -> list[str
             if not re.search(r"^description\s*:", fm_text, re.MULTILINE):
                 errors.append("YAML frontmatter missing required 'description:' field")
 
-    # Unslop checks (exempt slug == "unslop" from banned-word false positives).
-    if slug != "unslop":
-        prose = _strip_frontmatter_and_code(content)
+    # Deterministic slop linter: BLOCK findings fail publish; WARN findings print only.
+    lint_res = slop_lint.lint_text(
+        content,
+        slug=slug,
+        exempt_slugs=SLOP_EXEMPT_SLUGS,
+        source=f"skills/{slug}/SKILL.md",
+    )
+    for finding in lint_res.blocks:
+        errors.append(f"slop_lint line {finding.line} [{finding.rule}]: {finding.message}")
+    for finding in lint_res.warns:
+        warnings.append(f"slop_lint line {finding.line} [{finding.rule}]: {finding.message}")
 
-        found_words = sorted({m.group(1).lower() for m in BANNED_SLOP_WORD_RE.finditer(prose)})
-        if found_words:
-            errors.append(f"unslop banned words found: {', '.join(found_words)}")
+    return errors, warnings
 
-        for label, pattern in BANNED_SLOP_PHRASES:
-            hit = pattern.search(prose)
-            if hit:
-                snippet = hit.group(0).strip().replace("\n", " ")[:60]
-                errors.append(f"unslop banned pattern ({label}): {snippet!r}")
 
-        em_dash_count = prose.count("—")
-        if em_dash_count > MAX_EM_DASHES:
-            errors.append(
-                f"unslop excessive em-dashes: {em_dash_count} (max {MAX_EM_DASHES})"
-            )
-
+def validate_skill_content(slug: str, content: str, char_limit: int) -> list[str]:
+    """Return a list of validation error strings (empty list == PASS)."""
+    errors, _warnings = validate_skill_content_detailed(slug, content, char_limit)
     return errors
 
 
@@ -1062,7 +1018,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"Git Path escapes repo root for {slug}: {item['git_path']}"
             ) from exc
 
-        errs = validate_skill_content(slug, final_md, item["char_limit"])
+        errs, warns = validate_skill_content_detailed(slug, final_md, item["char_limit"])
         content_sha = hashlib.sha256(final_md.encode("utf-8")).hexdigest()[:12]
         item.update(
             {
@@ -1071,6 +1027,7 @@ def main(argv: list[str] | None = None) -> int:
                 "char_count": len(final_md),
                 "content_sha": content_sha,
                 "errors": errs,
+                "warnings": warns,
             }
         )
         if errs:
@@ -1088,6 +1045,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         for err in item["errors"]:
             print(f"      ERROR: {err}")
+        for warn in item["warnings"]:
+            print(f"      WARN: {warn}")
 
     if validation_failures:
         print(
