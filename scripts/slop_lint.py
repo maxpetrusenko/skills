@@ -6,24 +6,34 @@ Stdlib only. Importable and executable as a CLI.
 Severity tiers:
   BLOCK (non-zero exit unless --warn-only):
     - Literal em-dash (U+2014) or en-dash (U+2013)
+    - Semicolons (;) on prose surfaces (email, medium, studio, docs, x, slack; skipped on skill)
     - Contrast-pivot templates ("not just ..., but ...", "it's not ..., it's ...",
       "more than just ...")
-    - Sycophantic openers at start of text/paragraph ("Great point!", "Absolutely!",
-      "Love this!", "Spot on!", "That's a great question")
+    - Sycophantic openers at start of text/paragraph ("Great point!", "Absolutely,",
+      "Love this.", "Spot on!", "That's a great question")
     - Banned AI-slop buzzwords (delve, tapestry, leverage, seamless, robust,
-      elevate, game-changer, paradigm shift, holistic, underscore, foster, nuanced)
-    - Tricolon summary closers ("confirm/verify/ensure/deliver/check X, Y, and Z")
-    - Sequential step wrappers ("From there I'll", "Once that's in, I'll",
-      "Next, I'll", "Finally, I'll")
+      elevate, game-changer, paradigm shift, holistic, underscores/underscored/underscoring,
+      foster, nuanced, additionally, comprehensive, crucial, facilitate, furthermore,
+      moreover, notably, pivotal, showcase, testament, ultimately, utilize)
+    - Tricolon summary closers on paragraph-final sentence ("confirm/verify/ensure/deliver/check X, Y, and Z")
+    - Sequential step wrappers ("From there[,] I'll", "Once that's in[,] I'll",
+      "Next[,] I'll", "Finally[,] I'll")
 
   WARN (non-blocking by default; printed as WARN:):
+    - Literal-safe buzzword warning (landscape)
     - Heuristic Rule-of-Three lists (comma-separated 3-item abstract noun/clause triads)
     - Balanced concession clauses ("While ..., ...")
     - Mic-drop closers ("And that's the point.", "That's the real takeaway.", "Full stop.")
     - Copywriter idioms ("Here's the thing:", "Let's unpack", "At the end of the day")
+    - Caveat closers ("a small gap", "a minor limitation", ", sure, but")
     - Prose-rhythm checks (ONLY on email, medium, studio, docs when >= 60 words):
       comma density > 5.5/100w, marathon sentence > 32w, flat sentence rhythm
       (SD < 5.0w when >= 4 sentences), or zero short (<12w) sentence in >= 80w blocks
+    - Long-form structural checks (ONLY on email, medium, studio, docs):
+      conveyor-belt "I'll" starter chain (rhythm:conveyor-belt), paragraph-level
+      sequential chain (discourse:sequential-chain), close-range 2-word phrase
+      echoes within 40 words (rhythm:phrase-echo), and AI literary engineering
+      verb phrases (style:literary-eng-verb)
 """
 
 from __future__ import annotations
@@ -47,6 +57,7 @@ VALID_SURFACES: tuple[str, ...] = (
     "skill",
 )
 RHYTHM_SURFACES: frozenset[str] = frozenset({"email", "medium", "studio", "docs"})
+PROSE_SURFACES: frozenset[str] = frozenset({"email", "medium", "studio", "docs", "x", "slack"})
 
 # ---------------------------------------------------------------------------
 # Data structures
@@ -88,6 +99,9 @@ class LintResult:
 # ---------------------------------------------------------------------------
 
 DASH_RE = re.compile(r"[\u2014\u2013]")
+SEMICOLON_RE = re.compile(r";")
+URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
+HTML_ENTITY_RE = re.compile(r"&[A-Za-z0-9#]+;")
 
 CONTRAST_PIVOT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
@@ -115,7 +129,7 @@ CONTRAST_PIVOT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 SYCOPHANTIC_OPENER_RE = re.compile(
-    r"^(?:\s*)(great\s+point!|absolutely!|love\s+this!|spot\s+on!|that(?:'|\u2019|\s+i)s\s+a\s+great\s+question\b)",
+    r"^(?:\s*)(great\s+point[!.,]|absolutely[!.,]|love\s+this[!.,]|spot\s+on[!.,]|that(?:'|\u2019|\s+i)s\s+a\s+great\s+question\b)",
     re.IGNORECASE,
 )
 
@@ -144,7 +158,6 @@ BANNED_BUZZWORDS: tuple[str, ...] = (
     "paradigm shifts",
     "holistic",
     "holistically",
-    "underscore",
     "underscores",
     "underscored",
     "underscoring",
@@ -153,6 +166,30 @@ BANNED_BUZZWORDS: tuple[str, ...] = (
     "fostered",
     "fostering",
     "nuanced",
+    "additionally",
+    "comprehensive",
+    "comprehensively",
+    "crucial",
+    "crucially",
+    "facilitate",
+    "facilitates",
+    "facilitated",
+    "facilitating",
+    "furthermore",
+    "moreover",
+    "notably",
+    "pivotal",
+    "showcase",
+    "showcases",
+    "showcased",
+    "showcasing",
+    "testament",
+    "testaments",
+    "ultimately",
+    "utilize",
+    "utilizes",
+    "utilized",
+    "utilizing",
 )
 
 BANNED_BUZZWORD_RE = re.compile(
@@ -160,30 +197,37 @@ BANNED_BUZZWORD_RE = re.compile(
     re.IGNORECASE,
 )
 
-# BLOCK: Tricolon summary closers.
+# WARN: Literal-safe buzzwords.
+WARN_BUZZWORD_RE = re.compile(r"\b(landscapes?)\b", re.IGNORECASE)
+
+# BLOCK: Tricolon summary closers (evaluated on the final sentence of each paragraph).
+ITEM_PHRASE = r"(?!which\b|that\b|while\b|because\b)[A-Za-z0-9_'-]+(?:\s+[A-Za-z0-9_'-]+){0,3}"
 TRICOLON_CLOSER_RE = re.compile(
-    r"\b(?:confirm|verify|ensure|deliver|check)\s+[^.!?\n]+,\s+[^.!?\n]+,\s+and\s+[^.!?\n]+[.!?]?\s*$",
+    rf"\b(?:confirm|verify|ensure|deliver|check)\s+{ITEM_PHRASE},\s+{ITEM_PHRASE},?\s+and\s+{ITEM_PHRASE}[.!?]?\s*$",
     re.IGNORECASE,
 )
 
 # BLOCK: Sequential step wrappers.
 SEQUENTIAL_WRAPPER_RE = re.compile(
-    r"\b(?:From\s+there\s+I(?:'|\u2019)ll|Once\s+that(?:'|\u2019)s\s+in,\s*I(?:'|\u2019)ll|"
-    r"Next,\s*I(?:'|\u2019)ll|Finally,\s*I(?:'|\u2019)ll)\b",
+    r"\b(?:From\s+there,?\s+I(?:'|\u2019)ll|Once\s+that(?:'|\u2019)s\s+in,?\s+I(?:'|\u2019)ll|"
+    r"Next,?\s+I(?:'|\u2019)ll|Finally,?\s+I(?:'|\u2019)ll)\b",
     re.IGNORECASE,
 )
 
 WORD_RE = re.compile(r"[A-Za-z0-9]+(?:['\u2019-][A-Za-z0-9]+)*")
-SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n+")
+SENTENCE_SPLIT_RE = re.compile(
+    r"(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bvs\.)(?<!\betc\.)(?<!\bMr\.)(?<!\bDr\.)(?<=[.!?])\s+|\n+",
+    re.IGNORECASE,
+)
 
 # WARN: Heuristic Rule-of-Three lists (comma-separated 3-item abstract noun/clause triads).
 ABSTRACT_SUFFIX_RE = re.compile(
-    r"\b[a-z]{4,}(?:tion|sion|ment|ness|ity|ance|ence|ship|ism|ing)\b",
+    r"\b[a-z]{4,}(?:tion|sion|ment|ness|ity|ance|ence|ship|ism)\b",
     re.IGNORECASE,
 )
 RULE_OF_THREE_RE = re.compile(
     r"\b([A-Za-z][A-Za-z0-9'-]*(?:\s+[A-Za-z][A-Za-z0-9'-]*){0,3}),\s+"
-    r"([A-Za-z][A-Za-z0-9'-]*(?:\s+[A-Za-z][A-Za-z0-9'-]*){0,3}),\s+and\s+"
+    r"([A-Za-z][A-Za-z0-9'-]*(?:\s+[A-Za-z][A-Za-z0-9'-]*){0,3}),?\s+and\s+"
     r"([A-Za-z][A-Za-z0-9'-]*(?:\s+[A-Za-z][A-Za-z0-9'-]*){0,3})\b"
 )
 
@@ -205,6 +249,65 @@ COPYWRITER_IDIOM_RE = re.compile(
     r"(?:here(?:'|\u2019|\s+i)s\s+the\s+thing\s*:|"
     r"\blet(?:'|\u2019)s\s+unpack\b|"
     r"\bat\s+the\s+end\s+of\s+the\s+day\b)",
+    re.IGNORECASE,
+)
+
+# WARN (long-form surfaces only): Conveyor-belt "I'll" starter chain.
+CONVEYOR_STARTER_RE = re.compile(
+    r"^(?:Then\s+|Next\s+|Once\s+[^,]+,\s+|After\s+[^,]+,\s+|In\s+[A-Za-z0-9_-]+\s+)?I(?:'|\u2019)ll\b",
+    re.IGNORECASE,
+)
+ILL_RE = re.compile(r"\bI(?:'|\u2019)ll\b", re.IGNORECASE)
+CONTRACTION_RE = re.compile(
+    r"\b[A-Za-z]+(?:'|\u2019)(?:ll|re|ve|m|d|t|s)\b",
+    re.IGNORECASE,
+)
+
+# WARN (long-form surfaces only): Close-range phrase echoes stopwords.
+ECHO_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "the",
+        "a",
+        "an",
+        "to",
+        "of",
+        "in",
+        "on",
+        "for",
+        "and",
+        "or",
+        "is",
+        "are",
+        "that",
+        "this",
+        "it",
+        "we",
+        "you",
+        "be",
+        "with",
+        "as",
+        "at",
+        "by",
+    }
+)
+
+# WARN (long-form surfaces only): AI literary engineering verb phrases.
+LITERARY_VERB_RE = re.compile(
+    r"\b(?:disappearing\s+silently|gracefully\s+handles?|properly\s+(?:surfaces?|reports?)|"
+    r"cleanly\s+resolves?|seamlessly\s+bridges?|silently\s+fails?\s+to\s+propagate|"
+    r"ensures?\s+data\s+integrity|blindly\s+overwrites?|polishing\s+the\s+wrong\s+edge)\b",
+    re.IGNORECASE,
+)
+
+# WARN: Caveat closers.
+CAVEAT_CLOSER_RE = re.compile(
+    r"(?:\ba\s+small\s+gap\b|\ba\s+minor\s+limitation\b|,\s*sure,\s*but\b)",
+    re.IGNORECASE,
+)
+
+# WARN (long-form surfaces only): Sequential sentence openers in a paragraph.
+SEQUENTIAL_OPENER_RE = re.compile(
+    r"^(?:First\b|Then\b|Next\b|Finally\b|Once\b|After\s+that\b|From\s+there\b)",
     re.IGNORECASE,
 )
 
@@ -268,13 +371,64 @@ def strip_non_prose(text: str) -> str:
     return out
 
 
+SINGLE_QUOTED_SPAN_RE = re.compile(r"(?<![A-Za-z0-9])'[^'\n]+'(?![A-Za-z0-9])")
+
+
 def _is_inside_quotes(line: str, start: int, end: int) -> bool:
-    """Return True if [start:end] sits inside a quoted example string on the line."""
+    """Return True if [start:end] sits inside a double- or single-quoted string on the line."""
     before = line[:start]
     after = line[end:]
     if before.count('"') % 2 == 1 and '"' in after:
         return True
+    for m in SINGLE_QUOTED_SPAN_RE.finditer(line):
+        if m.start() <= start and end <= m.end():
+            return True
     return False
+
+
+def _strip_rhythm_noise(text: str) -> str:
+    """Strip raw bracketed arrays (including nested arrays) and digit-comma-digit separators."""
+    out = text
+    while True:
+        nxt = re.sub(r"\[[^\[\]\n]*\](?!\()", " ", out)
+        if nxt == out:
+            break
+        out = nxt
+    out = re.sub(r"(?<=\d),(?=\d)", "", out)
+    return out
+
+
+def _extract_paragraphs(lines: list[str]) -> list[tuple[int, int, str]]:
+    """Group contiguous prose lines into (start_line, end_line, text) paragraphs."""
+    paragraphs: list[tuple[int, int, str]] = []
+    cur_start: int | None = None
+    cur_end: int = 0
+    cur_parts: list[str] = []
+
+    def _flush() -> None:
+        nonlocal cur_start, cur_end, cur_parts
+        if cur_start is not None and cur_parts:
+            paragraphs.append((cur_start, cur_end, " ".join(cur_parts)))
+        cur_start = None
+        cur_end = 0
+        cur_parts = []
+
+    for idx, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or (stripped.startswith("|") and stripped.endswith("|")):
+            _flush()
+            continue
+        cleaned = re.sub(r"^\s*(?:>\s*|[-*+]\s+|\d+\.\s+)", "", stripped)
+        if not cleaned:
+            _flush()
+            continue
+        if cur_start is None:
+            cur_start = idx
+        cur_end = idx
+        cur_parts.append(cleaned)
+
+    _flush()
+    return paragraphs
 
 
 # ---------------------------------------------------------------------------
@@ -287,8 +441,9 @@ def _lint_prose_rhythm(
     *,
     surface: str,
     source: str,
+    is_exempt: bool = False,
 ) -> list[Finding]:
-    """WARN-only prose-rhythm checks for long-form surfaces when >= 60 words."""
+    """WARN-only prose-rhythm and structural checks for long-form surfaces."""
     if surface not in RHYTHM_SURFACES:
         return []
 
@@ -309,16 +464,129 @@ def _lint_prose_rhythm(
         return []
 
     full_prose = "\n".join(text for _, text in prose_lines)
-    words = WORD_RE.findall(full_prose)
+    clean_prose = _strip_rhythm_noise(full_prose)
+    words = WORD_RE.findall(clean_prose)
     word_count = len(words)
-    if word_count < 60:
-        return []
 
     findings: list[Finding] = []
     first_line = prose_lines[0][0]
 
-    # 1. Comma density > 5.5 / 100w.
-    comma_count = full_prose.count(",")
+    # Split into sentences while preserving approximate starting line numbers.
+    sentences: list[tuple[int, str, int]] = []
+    for line_no, text in prose_lines:
+        for sent in SENTENCE_SPLIT_RE.split(text):
+            s = sent.strip()
+            if not s:
+                continue
+            wcount = len(WORD_RE.findall(_strip_rhythm_noise(s)))
+            if wcount > 0:
+                sentences.append((line_no, s, wcount))
+
+    # Structural check A: Conveyor-belt "I'll" starter chain.
+    conveyor_hits = [
+        line_no for line_no, sent, _ in sentences if CONVEYOR_STARTER_RE.match(sent)
+    ]
+    ill_matches = ILL_RE.findall(full_prose)
+    all_contractions = CONTRACTION_RE.findall(full_prose)
+    ill_only_contractions = (
+        len(ill_matches) >= 4 and len(all_contractions) == len(ill_matches)
+    )
+    if len(conveyor_hits) >= 3 or ill_only_contractions:
+        reasons: list[str] = []
+        if len(conveyor_hits) >= 3:
+            reasons.append(f"{len(conveyor_hits)} sentences start with an \"I'll\" chain")
+        if ill_only_contractions:
+            reasons.append(
+                f"\"I'll\" appears {len(ill_matches)} times and is 100% of contractions"
+            )
+        findings.append(
+            Finding(
+                severity="WARN",
+                rule="rhythm:conveyor-belt",
+                line=conveyor_hits[0] if conveyor_hits else first_line,
+                match=f"I'll x{len(ill_matches)}",
+                message=f"Conveyor-belt \"I'll\" starter chain ({'; '.join(reasons)}).",
+                source=source,
+            )
+        )
+
+    # Structural check A2: Paragraph-level sequential chain.
+    for p_start, _p_end, p_text in _extract_paragraphs(lines):
+        p_ill = len(ILL_RE.findall(p_text))
+        p_sents = [s.strip() for s in SENTENCE_SPLIT_RE.split(p_text) if s.strip()]
+        p_seq = sum(1 for s in p_sents if SEQUENTIAL_OPENER_RE.match(s))
+        if p_ill >= 4 or p_seq >= 3:
+            reasons_seq: list[str] = []
+            if p_ill >= 4:
+                reasons_seq.append(f"{p_ill} \"I'll\" matches in one paragraph")
+            if p_seq >= 3:
+                reasons_seq.append(f"{p_seq} sequential sentence openers in one paragraph")
+            findings.append(
+                Finding(
+                    severity="WARN",
+                    rule="discourse:sequential-chain",
+                    line=p_start,
+                    match=f"I'll x{p_ill}, seq x{p_seq}",
+                    message=f"Paragraph-level sequential chain ({'; '.join(reasons_seq)}).",
+                    source=source,
+                )
+            )
+
+    # Structural check B: Close-range 2-word non-stopword phrase echoes (within 40 words).
+    tokens: list[tuple[str, int]] = []
+    for line_no, text in prose_lines:
+        for m in WORD_RE.finditer(text):
+            tokens.append((m.group(0).lower().replace("\u2019", "'"), line_no))
+
+    last_seen: dict[tuple[str, str], int] = {}
+    reported_echoes: set[tuple[str, str]] = set()
+    for i in range(len(tokens) - 1):
+        w1, line1 = tokens[i]
+        w2, _ = tokens[i + 1]
+        if w1 in ECHO_STOPWORDS or w2 in ECHO_STOPWORDS:
+            continue
+        bigram = (w1, w2)
+        prev_idx = last_seen.get(bigram)
+        if prev_idx is not None and (i - prev_idx) <= 40 and bigram not in reported_echoes:
+            phrase = f"{w1} {w2}"
+            findings.append(
+                Finding(
+                    severity="WARN",
+                    rule="rhythm:phrase-echo",
+                    line=line1,
+                    match=phrase,
+                    message=(
+                        f"Close-range phrase echo: {phrase!r} repeated within "
+                        f"{i - prev_idx} words (threshold <= 40)."
+                    ),
+                    source=source,
+                )
+            )
+            reported_echoes.add(bigram)
+        last_seen[bigram] = i
+
+    # Structural check C: AI literary engineering verb phrases.
+    for line_no, text in prose_lines:
+        for m in LITERARY_VERB_RE.finditer(text):
+            if is_exempt and _is_inside_quotes(text, m.start(), m.end()):
+                continue
+            snippet = m.group(0).strip()
+            findings.append(
+                Finding(
+                    severity="WARN",
+                    rule="style:literary-eng-verb",
+                    line=line_no,
+                    match=snippet,
+                    message=f"AI literary engineering verb phrase (prefer literal verb): {snippet!r}",
+                    source=source,
+                )
+            )
+
+    if word_count < 60:
+        return findings
+
+    # 1. Comma density > 5.5 / 100w (computed after stripping bracketed arrays & digit commas).
+    comma_count = clean_prose.count(",")
     commas_per_100w = (comma_count / word_count) * 100.0
     if commas_per_100w > 5.5:
         findings.append(
@@ -334,17 +602,6 @@ def _lint_prose_rhythm(
                 source=source,
             )
         )
-
-    # Split into sentences while preserving approximate starting line numbers.
-    sentences: list[tuple[int, str, int]] = []
-    for line_no, text in prose_lines:
-        for sent in SENTENCE_SPLIT_RE.split(text):
-            s = sent.strip()
-            if not s:
-                continue
-            wcount = len(WORD_RE.findall(s))
-            if wcount > 0:
-                sentences.append((line_no, s, wcount))
 
     # 2. Marathon sentence > 32 words.
     for line_no, sent, wcount in sentences:
@@ -452,6 +709,24 @@ def lint_text(
                 )
             )
 
+        # 1b. BLOCK: Semicolons on prose surfaces (skip skill surface, tables, URLs, HTML entities).
+        if resolved_surface in PROSE_SURFACES and not is_table:
+            semi_line = URL_RE.sub(lambda m: " " * len(m.group(0)), line)
+            semi_line = HTML_ENTITY_RE.sub(lambda m: " " * len(m.group(0)), semi_line)
+            for m in SEMICOLON_RE.finditer(semi_line):
+                if is_exempt and _is_inside_quotes(semi_line, m.start(), m.end()):
+                    continue
+                findings.append(
+                    Finding(
+                        severity="BLOCK",
+                        rule="semicolon",
+                        line=idx,
+                        match=";",
+                        message="Semicolon ';' is banned on prose surfaces (split into two sentences).",
+                        source=source,
+                    )
+                )
+
         # 2. BLOCK: Sycophantic openers at start of text/paragraph.
         if prev_blank and not is_heading and not is_table:
             check_line = re.sub(r"^\s*(?:>\s*|[-*+]\s+|\d+\.\s+)", "", line)
@@ -499,20 +774,15 @@ def lint_text(
                         source=source,
                     )
                 )
-
-        # 4b. BLOCK: Tricolon summary closers.
-        if not is_table and not is_heading:
-            for m in TRICOLON_CLOSER_RE.finditer(line):
-                if is_exempt and _is_inside_quotes(line, m.start(), m.end()):
-                    continue
-                snippet = m.group(0).strip()[:80]
+            for m in WARN_BUZZWORD_RE.finditer(line):
+                word = m.group(1)
                 findings.append(
                     Finding(
-                        severity="BLOCK",
-                        rule="tricolon-summary-closer",
+                        severity="WARN",
+                        rule="warn-buzzword",
                         line=idx,
-                        match=snippet,
-                        message=f"Tricolon summary closer: {snippet!r}",
+                        match=word,
+                        message=f"Buzzword (verify literal use): {word!r}",
                         source=source,
                     )
                 )
@@ -605,10 +875,53 @@ def lint_text(
                 )
             )
 
+        # 9. WARN: Caveat closers.
+        if not is_table and not is_heading:
+            for m in CAVEAT_CLOSER_RE.finditer(line):
+                if is_exempt and _is_inside_quotes(line, m.start(), m.end()):
+                    continue
+                snippet = m.group(0).strip()
+                findings.append(
+                    Finding(
+                        severity="WARN",
+                        rule="caveat-closer",
+                        line=idx,
+                        match=snippet,
+                        message=f"Caveat closer: {snippet!r}",
+                        source=source,
+                    )
+                )
+
         prev_blank = False
 
+    # 4b. BLOCK: Tricolon summary closers on the final sentence of each paragraph.
+    for _p_start, p_end, p_text in _extract_paragraphs(lines):
+        p_sents = [s.strip() for s in SENTENCE_SPLIT_RE.split(p_text) if s.strip()]
+        if not p_sents:
+            continue
+        final_sent = p_sents[-1]
+        for m in TRICOLON_CLOSER_RE.finditer(final_sent):
+            if is_exempt and _is_inside_quotes(final_sent, m.start(), m.end()):
+                continue
+            snippet = m.group(0).strip()[:80]
+            findings.append(
+                Finding(
+                    severity="BLOCK",
+                    rule="tricolon-summary-closer",
+                    line=p_end,
+                    match=snippet,
+                    message=f"Tricolon summary closer: {snippet!r}",
+                    source=source,
+                )
+            )
+
     findings.extend(
-        _lint_prose_rhythm(lines, surface=resolved_surface, source=source)
+        _lint_prose_rhythm(
+            lines,
+            surface=resolved_surface,
+            source=source,
+            is_exempt=is_exempt,
+        )
     )
 
     return LintResult(
