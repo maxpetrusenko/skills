@@ -227,7 +227,7 @@ BANNED_BUZZWORD_RE = re.compile(
 
 # WARN: Literal-safe buzzwords and narrow noun/metaphor bans ("getting wedged"/"wedged" never match).
 WARN_BUZZWORD_RE = re.compile(
-    r"\b(landscapes?|(?:a|the|strategic|market)\s+wedge)\b",
+    r"\b(landscapes?|(?:a|the|strategic|market)\s+wedge(?!\s+(?:ban|rule|check|word|match|regex)\b))\b",
     re.IGNORECASE,
 )
 
@@ -295,8 +295,12 @@ CONTRACTION_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Code-span and identifier masks for phrase-echo exemption.
+# Code-span, dotted-filename, and identifier masks for phrase-echo exemption.
 ECHO_CODE_SPAN_RE = re.compile(r"`[^`\n]+`")
+ECHO_FILENAME_RE = re.compile(
+    r"\b[A-Za-z0-9_-]+\.(?:py|md|yaml|yml|json|jsonl|ts|js|sh|txt|toml|cfg|ini|html|css|sql)\b",
+    re.IGNORECASE,
+)
 ECHO_IDENT_RE = re.compile(
     r"\b(?:[A-Za-z0-9]+_[A-Za-z0-9_]+|[a-z]+[A-Z][A-Za-z0-9]*|[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*)\b"
 )
@@ -572,11 +576,12 @@ def _lint_prose_rhythm(
             )
 
     # Structural check B: Close-range 2-word non-stopword phrase echoes (within 40 words).
-    # Mask backticked code spans, snake_case, and camelCase/PascalCase identifiers first
-    # using a barrier sentinel (\x00) so masked tokens never bridge neighboring words.
+    # Mask backticked code spans, dotted filenames, snake_case, and camelCase/PascalCase
+    # identifiers first using a barrier sentinel (\x00) so masked tokens never bridge neighbors.
     tokens: list[tuple[str | None, int]] = []
     for line_no, text in prose_lines:
         masked = ECHO_CODE_SPAN_RE.sub(" \x00 ", text)
+        masked = ECHO_FILENAME_RE.sub(" \x00 ", masked)
         masked = ECHO_IDENT_RE.sub(" \x00 ", masked)
         for m in ECHO_TOKEN_RE.finditer(masked):
             tok = m.group(0)
@@ -790,10 +795,10 @@ def lint_text(
                     )
                 )
 
-        # 3. BLOCK: Contrast-pivot templates.
+        # 3. BLOCK: Contrast-pivot templates (skip quoted examples on all surfaces).
         for rule_name, pattern in CONTRAST_PIVOT_PATTERNS:
             for m in pattern.finditer(line):
-                if is_exempt and _is_inside_quotes(line, m.start(), m.end()):
+                if _is_inside_quotes(line, m.start(), m.end()):
                     continue
                 snippet = m.group(0).strip()[:80]
                 findings.append(
