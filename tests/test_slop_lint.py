@@ -72,6 +72,16 @@ class TestSocialHardening(unittest.TestCase):
                 res = slop_lint.lint_text(text, surface="x")
                 self.assertIn("contrast-pivot:two-sentence", _rules(res, "BLOCK"))
 
+    def test_quoted_contrast_pivot_does_not_block(self) -> None:
+        for text in (
+            'The PR now catches two-sentence pivots like "This isn\'t X. It\'s Y." in prose.',
+            'Docs quote "not just faster, but cheaper" as a banned example.',
+            "We documented 'it is not a patch, it is a rewrite' in the changelog.",
+        ):
+            with self.subTest(text=text):
+                res = slop_lint.lint_text(text, surface="docs")
+                self.assertEqual(res.blocks, [])
+
 
 class TestSurfaces(unittest.TestCase):
     """PR #12: expanded short social surfaces."""
@@ -125,6 +135,17 @@ class TestWedgeNarrowing(unittest.TestCase):
                 self.assertEqual(res.blocks, [])
                 self.assertIn("warn-buzzword", _rules(res, "WARN"))
 
+    def test_wedge_metalanguage_does_not_warn(self) -> None:
+        for text in (
+            "The wedge ban now skips passive forms.",
+            "We narrowed the wedge rule to nouns only.",
+            "Check the wedge regex in the test suite.",
+        ):
+            with self.subTest(text=text):
+                res = slop_lint.lint_text(text, surface="docs")
+                self.assertEqual(res.blocks, [])
+                self.assertEqual(res.warns, [])
+
 
 class TestMarathonThreshold(unittest.TestCase):
     """PR #12: marathon sentence threshold bumped from >32 to >38 words."""
@@ -174,6 +195,14 @@ class TestPhraseEchoIdentifierExemption(unittest.TestCase):
         text = (
             "Run `cache flush` before restarting workers. "
             "Check `cache flush` output after boot."
+        )
+        res = slop_lint.lint_text(text, surface="docs")
+        self.assertNotIn("rhythm:phrase-echo", _rules(res, "WARN"))
+
+    def test_dotted_filenames_do_not_false_warn(self) -> None:
+        text = (
+            "We moved the patterns into rules.yaml and reloaded rules.yaml in CI. "
+            "Held-out samples live in human.jsonl and we diffed human.jsonl after the change."
         )
         res = slop_lint.lint_text(text, surface="docs")
         self.assertNotIn("rhythm:phrase-echo", _rules(res, "WARN"))
