@@ -1,24 +1,27 @@
 # Who renders what, and where
 
-| Job | Owner | Command or entry |
-| --- | --- | --- |
-| Earshot explainer cards | earshot `src/explain-*.ts`, Playwright | `pnpm tsx scripts/explain-demo.ts --shots` |
-| Post video and still from a `post.json` | `post-media` | `post-media render <slug>`, `post-media stills <slug>` |
-| Hand-built still or clip | HyperFrames | `hyperframes check --json`, `snapshot --at <t>`, `render --quality looks -o out.mp4` |
-| Charts | Python (matplotlib, plotly) or HyperFrames | `data-visualization` |
-| Diagrams | Mermaid CLI or Eraser, restyled | `mermaid-diagrams`, `eraser-diagrams` |
-| Captured UI | Playwright from the repo | element screenshot, tight crop |
-| Reference video rebuild | HyperFrames `reverse` | `reverse-any-video` |
-| AI footage | Hermes lanes (Seedance, Veo, Higgsfield, Dreamina) | `ai-video-production` |
+| Job | Mode | Owner or backend path | Entry command |
+| --- | --- | --- | --- |
+| Hero still, blog cover, editorial cutaway, concept diagram | Mode 1 | Subscription Gemini `image-generator` or GPT image | 4-to-6-sentence sparse prompt (`references/mode-still.md` Style A) |
+| Educator whiteboard explainer, flow, Mermaid-to-sketch | Mode 1 | Subscription Gemini `image-generator` or GPT image | 4-to-6-sentence whiteboard prompt (`references/mode-still.md` Style B) |
+| HTML/SVG cutaway infographic or CSS-animated MP4/GIF | Mode 2 | `~/Desktop/Projects/skills/skills/epic-infographics/scripts/` | `node .../{check,render,animate}.mjs` |
+| Post video and still from `post.json` | Mode 2 | `/Users/maxpetrusenko/.local/bin/post-media` | `post-media render <slug>`, `post-media stills <slug>` |
+| Hand-built HyperFrames clip or still | Mode 2 | `~/Desktop/Projects/skills/skills/post-media/template/node_modules/.bin/hyperframes` (v0.9.33) | `hyperframes check --json`, `snapshot --at <t>`, `render --quality looks -o out.mp4` |
+| Retired `earshot` reply cards | Retired | `~/Desktop/Projects/earshot` `src/explain-*.ts` | Never use; generate a Mode 1 still and pass `--visual-file <abs-path>` |
+| Real UI screenshot | Mode 2 | Playwright from target repo | Tight element capture |
+| Statistical plot fallback | Mode 2 | Python `matplotlib` or `plotly` | Only when scene-native SVG is unsuitable |
+| AI video footage | Hermes lane | `ai-video-production`, `director-prompts`, `duo-motion-direction` | Hermes on maxiclaw (Seedance, Veo) |
 
-## Where to run (checked 2026-11-18)
-- maxiclaw: about 1 GB free on a 228 GB disk, 100 percent used. Do not render there. Earshot's docs say heavy work runs on maxiclaw, which no longer holds.
-- pro: renders work. The fleet guard denies heavy commands when memory or swap counts as 60 percent or more (swap above half of 1 GB counts as 100). Run one render at a time, then stop.
-- uniclaw: 20 GB free, no ffmpeg. HyperFrames needs ffmpeg and Chrome (`npx hyperframes browser ensure`). Install first or stay on pro.
-- A scoring run needs only the Claude session, no GPU.
+## Host placement and guards
 
-## HyperFrames facts that bit during the experiment
-- `snapshot --at 4.4` writes two PNGs, the requested one and an end frame. Use the first.
-- Use the CLI from `~/Desktop/Projects/skills/skills/post-media/template/node_modules/.bin/hyperframes` (0.9.33). `npx hyperframes` fails offline.
-- Bundled fonts come from `post-media/template/node_modules/@fontsource/*/files/*.woff2`. Copy them into `assets/fonts/` and `@font-face` them.
-- `text-wrap: balance` fixes the orphan last word in headlines.
+- maxiclaw - Run `df -h ~` first. Never render there when free disk is under 2 GB (checked 2026-11-18 at ~1 GB free on a 228 GB disk).
+- pro - Local renders work, subject to the fleet load guard. Memory or swap pressure at 60% or higher blocks heavy commands (swap over 0.5 GB of 1 GB triggers 100%). Run one render at a time.
+- uniclaw - Needs Chrome and `ffmpeg` installed (`hyperframes browser ensure`) before rendering video.
+- Mode 1 stills and Opus review runs use subscription sessions with zero GPU load.
+
+## HyperFrames build notes
+
+- `snapshot --at 4.4` writes two PNGs (requested timestamp and end frame). Inspect the first file.
+- Run the bundled CLI at `~/Desktop/Projects/skills/skills/post-media/template/node_modules/.bin/hyperframes` (v0.9.33). `npx hyperframes` fails offline.
+- Copy `.woff2` files from `~/Desktop/Projects/skills/skills/post-media/template/node_modules/@fontsource/*/files/*.woff2` into `assets/fonts/` and declare `@font-face` rules.
+- Apply `text-wrap: balance` to prevent single orphan words on the last line of headlines.
