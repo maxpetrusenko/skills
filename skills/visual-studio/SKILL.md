@@ -1,111 +1,92 @@
 ---
 name: visual-studio
-description: Umbrella for every visual and film job. Routes a request to the right sub-skill (explainer image, architecture diagram, chart, post media, storyboard, HyperFrames video, reverse a reference video, AI video direction) and runs one shared director pass and one review gate on the result. Use for "make an image/diagram/chart/video for this", "storyboard", "director", "explain this visually", "visual explainer", "post media", or when unsure which visual skill applies.
-version: 0.1.0
+version: 0.2.0
+description: Unified visual production guide for stills, infographics, diagrams, social post graphics, explainers, animated GIFs, HyperFrames videos, and terminal or UI replays. Runs a 4-line director pass, defaults to sparse AI stills via subscription Gemini or GPT image, escalates to local HTML/SVG or HyperFrames renders for motion or exact math, and inspects every output before shipping.
 metadata:
   hermes:
-    tags: [visual, video, image, diagram, director, storyboard, hyperframes, explainer]
+    tags: [visual, video, image, diagram, director, storyboard, hyperframes, explainer, infographic]
 ---
 
-# visual-studio
+# Visual studio
 
-One front door for visuals. It does not replace anything. It picks the sub-skill, runs the director pass, applies the house rules and the review gate. Sub-skills keep their own SKILL.md and stay where they are.
+This is the sole loaded visual skill across all agent runtimes. Older visual skills stay on disk inside `~/Desktop/Projects/skills/skills/` as backend tools only and do not get loaded into runtime skill folders (`references/inventory.md`).
 
-Details live in `references/`:
-- `references/inventory.md`: every visual or video skill, path, host, in use or not
-- `references/director-pass.md`: the pass in full, with the templates
-- `references/house-rules.md`: shared rules and how conflicts between skills resolve
-- `references/review-gate.md`: two-second test, Opus rubric, commands
-- `references/render-owners.md`: which tool renders what, and where to run it
-- `references/experiment-2026-11-18.md`: director plus HyperFrames against explainer-visuals, with scores
+Reference files inside `references/` hold deep rules and commands.
 
-## 1. Route first
+- `references/director-pass.md` - 4-line preflight template and clip beat rules
+- `references/mode-still.md` - Mode 1 sparse prompt recipe, aspect ratios, and defect checklist
+- `references/mode-code.md` - Mode 2 backend CLI commands, `@fontsource` paths, and host guards
+- `references/house-rules.md` - Light warm paper palette, typography, and conflict resolutions
+- `references/render-owners.md` - Render ownership table and pro/maxiclaw/uniclaw limits
+- `references/review-gate.md` - Five ship checks, repair cap, and `earshot` Opus rubric
+- `references/inventory.md` - Runtime consolidation and archived backend skills
+- `references/experiment-2026-11-18.md` - Benchmark results comparing director plus HyperFrames vs `explainer-visuals`
 
-Find the row, load the sub-skill, then run section 2 on whatever it produces.
+## 1. Director pass (4 lines before rendering)
 
-| Request | Go to | Renders with |
-| --- | --- | --- |
-| A reply needs a picture, or "should this have one" (before/after, state key, timing range, log compare, layers) | `explainer-visuals` (decides image or NO_IMAGE first) | earshot templates or HyperFrames stills (section 4) |
-| Architecture or system diagram from code or a description | `eraser-diagrams` for layout, `mermaid-diagrams` for flow, sequence, ER | Mermaid or Eraser, then restyle to the house rules |
-| Chart, plot, dashboard, numbers | `data-visualization` (Python) or the `dataviz` skill; story shape from `data-storytelling` | matplotlib, plotly, or HyperFrames `types/data.md` for motion |
-| Media for an X or LinkedIn post (video, still, explainer) | `post-media` (`post.json`), brief and scorecard from Hermes `post-video-director` | HyperFrames |
-| Storyboard before animating | `hyperframes/references/storyboard.md` and `story.md`, `spec.md` | HyperFrames snapshot stills |
-| Any video, launch film, explainer, kinetic type, vertical clip | `hyperframes` (then `hyperframes-cli`, `hyperframes-registry`, `media-use`) | HyperFrames |
-| Rebuild or copy a reference video | `reverse-any-video` | HyperFrames |
-| Direction for AI-generated footage (shot list, camera, performance, pacing) | Hermes `director-prompts`, then `ai-video-production`; two-body dance shots `duo-motion-direction` | Seedance, Veo, via Hermes lanes |
-| Narrated story over stills | Hermes `narrated-story-video` | HyperFrames |
-| Type, colour, spacing, tokens | `visual-design-foundations` | none, it feeds the others |
-| Download a source video | `video-downloader` | yt-dlp |
-| Several of the above | split the job, route each part, run one director pass over the whole | |
+Write these 4 lines before generating any still, diagram, GIF, or video (`references/director-pass.md`).
 
-Hermes-owned skills live on maxiclaw under `~/.hermes/skills/` (`content-publishing/post-video-director`, `media/director-prompts`, `media/ai-video-production`, `media/narrated-story-video`, `duo-motion-direction`). Read them there, do not copy them.
+1. Intent - One sentence stating what the viewer takes away, or `NO_IMAGE` when no visual adds clarity.
+2. Hero object - One physical visual metaphor that carries the message, never a box grid or rounded card grid.
+3. Locked facts - Exact verbatim numbers and strings copied from the source text. Never round figures or invent spec tags.
+4. Mode pick - Choose Mode 1 (sparse AI still) by default, or Mode 2 (local code render) only when a trigger requires it.
 
-Which one is "the director"? Max's phrase maps to two things. For posts it is Hermes `post-video-director` (idea, medium, world, shots, reviewer). For any film it is the HyperFrames flow `story.md` then `spec.md` then `storyboard.md`. For AI footage it is `director-prompts`. Section 2 is the common core of all three.
+## 2. Mode 1 - Sparse AI still (default)
 
-## 2. The director pass (every output goes through it)
+Mode 1 is the default for all stills (X and LinkedIn hero graphics, blog covers, explainer graphics, and concept diagrams). It supports two approved shareable styles, both built from concise 4-to-6-sentence prompts on subscription Gemini `image-generator` or GPT image (zero paid API keys, light surface, zero purple/badges/emoji):
 
-Write these five lines before anything renders. Four sentences is fine. Skip none, even for a still.
+- **Style A - Editorial cutaway (default)** - Light warm paper (`#F7F5EF` or `#FAF8F4`), dark ink (`#181818`), 1 accent (`#C85A32` or `#1E5B70`), physical cutaway metaphor, strictly under 70 words across the canvas with 40%+ empty space.
+- **Style B - Educator whiteboard** - Clean off-white whiteboard surface (`#FAFAFA`), left-to-right marker zones, charcoal/red/blue/green dry-erase markers (zero purple), crisp arrows and labels for architecture flows, mental models, engineering fixes, and Mermaid-to-sketch explainers.
+- **Prompt budget** - Write 4 to 6 plain sentences. Never use 500-word slide templates.
+- **Density and aspect** - Keep editorial stills under 70 words (max 3 to 4 short callouts, each number printed once, zero doubled headers). Pick `16:9` for wide link or X cards, `4:5` for vertical feed posts, or `1:1` for square frames.
 
-1. **Intent.** What the viewer believes or does afterwards, one sentence. If you cannot write it, there is no image (`NO_IMAGE`).
-2. **Key frame.** The single frame that carries the intent. Describe it as a picture, not a list of facts. A still is its key frame. A clip is a key frame plus the path to it.
-3. **First look.** What the eye lands on first, named as an object ("the green 9", "the short green marker"), not a topic.
-4. **Two-second test, planned.** Hide headline, subhead, captions and footer. Say what a viewer can still point at. If the answer is "nothing", redraw the composition before drawing anything else.
-5. **Motion verdict.** Does motion earn its place? Yes only when the mechanism arrives over time (a digit appearing, a race, a fill). A static comparison stays a still. Default no.
+Read `references/mode-still.md` for both 4-to-6-sentence prompt recipes and the AI defect checklist.
 
-Then, by output type:
-- Still: key frame, build, gate.
-- Clip over about 3 seconds: add a storyboard, one line per beat with a time, one hero move per beat (`references/director-pass.md`).
-- Film over about 15 seconds: use the full HyperFrames flow (`story.md`: three storylines, one pick, then `spec.md`). The pass above is the front page of that.
-- AI footage: the pass plus `director-prompts` blocks (look locked, one move per shot, durations sum).
+## 3. Mode 2 - Local code render (motion, replays, exact math)
 
-What the pass changed in the experiment: it added the missing evidence (show the bug state, not only the fix), it removed marks that implied data the reply never gave, and it fixed the first look. It did not make the render look better by itself. See `references/experiment-2026-11-18.md`.
+Mode 2 costs about 3 to 7 min and 1.2M to 2.5M tokens. Escalate to Mode 2 ONLY when at least one trigger applies.
 
-## 3. House rules (shared)
+- Motion earns its place as an MP4 or GIF (digits typing, linear axis race, or multi-beat product demo).
+- A real UI or terminal replay is needed (never draw fake app UI inside an AI still).
+- Exact byte counts, math proportions, or multi-row telemetry cannot tolerate AI raster drift.
+- Retired `earshot` `src/explain-*.ts` HTML cards are never used for user visual asks, Orca chats, or shareable explainers. Use Mode 1 plus `--visual-file <abs-path>` instead.
 
-Apply to every sub-skill output. Conflicts and how they resolve are in `references/house-rules.md`.
+Invoke backend tools directly from disk in `~/Desktop/Projects/skills/skills/` instead of loading extra top-level visual skills into runtime folders.
 
-- Light theme only. No dark mode, no dark void backgrounds, no glow.
-- A real typeface, not Inter, Roboto, Arial or system defaults. HyperFrames bundles Fraunces, DM Sans, Newsreader, Source Sans 3, IBM Plex Mono. Mono for any exact value.
-- A committed palette in CSS variables. One accent that carries the point. No purple on light paper.
-- No badges, count chips, status pills, emoji, or helper captions that restate the picture.
-- Exact numbers and strings come from the source text, copied character for character. A number appears once, at the mark it describes. Illustrative data says so in the eyebrow.
-- No axis, duration, average or stage breakdown the source did not give.
-- Real things from their source (screens, logos). Draw only what has none. Never fake UI.
-- Text rules: unslop every on-screen line first. No dashes in on-screen copy.
-- Phone first. Check at about 390 px wide. Key text at least 28 px on a 1080 canvas.
-- Headline states the conclusion in under nine words. Eyebrow is `PROJECT / KIND`.
+- HTML/SVG still or CSS-animated GIF/MP4 - Run `~/Desktop/Projects/skills/skills/epic-infographics/scripts/{check,render,animate}.mjs` with light and warm scene-native styles (`cutaway`, `editorial`, `naturalist-plate`, `retro-print`, `hand-drawn`, `park-poster`, `isometric-world`). Approved shareable poster/infographic format whenever exact computed geometry, structured multi-callout explainers, or CSS MP4/GIF animation is needed; keep social hero stills lean when possible.
+- Video, kinetic type, or post clip - Run `~/Desktop/Projects/skills/skills/post-media/template/node_modules/.bin/hyperframes` (v0.9.33) and `/Users/maxpetrusenko/.local/bin/post-media`.
+- Real UI screenshot - Capture a tight element screenshot with Playwright.
+- Orca and `earshot` visuals - Never use retired `earshot` `src/explain-*.ts` HTML cards, and never let `orca-chat-visuals` draw dense hand-coded SVG box walls (Section 5).
 
-## 4. Pick the render path
+Check `df -h ~` on maxiclaw first and never render there under 2 GB free. Run one render at a time on pro. Read `references/mode-code.md`, `references/render-owners.md`, and `references/house-rules.md`.
 
-| Output | Tool | Notes |
-| --- | --- | --- |
-| Earshot reply image (log, state key, range, layers) | earshot `explain-*` templates | exact strings and numbers come from code |
-| Any still outside earshot | HyperFrames `snapshot --at <t>` on a one-scene composition | 1080x1350 for feed, 1600x900 for link cards |
-| Clip | HyperFrames `render --quality looks` (draft), `standard` or `high` (final) | `check --json` first |
-| Chart | matplotlib/plotly PNG, or HyperFrames when it moves | one data module drives every number |
-| Diagram | Mermaid or Eraser output restyled, or HyperFrames HTML | no boxes joined by lines for architecture; layered stack, icon per node |
-| Captured UI | Playwright element screenshot, one outline | `explainer-visuals` capture method |
+## 4. Review gate (before shipping)
 
-Never render on maxiclaw when its disk is under about 2 GB free. Check `df -h ~` first. See `references/render-owners.md`.
+Inspect every rendered PNG (or 3 sampled frames for MP4 or GIF) with vision before handing back (`references/review-gate.md`).
 
-## 5. Review gate (every output)
+1. Word count and phone legibility - Confirm social stills stay under 70 words and read clearly at 390 px width.
+2. Character-for-character fact audit - Match every digit, unit, and label against source text. Catch rounded percentages, invented version tags, duplicated callouts, and identical before/after diff panels.
+3. Two-second squint test - Hide the headline, eyebrow, and footer. Confirm the hero object alone still shows what changed or what matters.
+4. House rules check - Verify warm paper, clean typography, no dark mode, no purple on light paper, no badges, no status pills, no emoji, and no dashes in copy.
+5. Motion check - Run `ffprobe` on every MP4 or GIF to check pixel dimensions and clip duration at the target fps.
 
-Run in this order and do not skip to the rubric.
+Allow at most 2 repair passes. If checks still fail, stop and report the exact blocker rather than shipping broken media.
 
-1. **Two-second test.** Render the bare version (chrome hidden, layout kept). Ask a judge, or yourself with a stopwatch, what the eye lands on and whether the change or state is pointable. A fail changes the composition, not the prompt.
-2. **Opus rubric.** `claude -p --model opus`, eight areas, every image 8 of 10 or better to ship. The command is in `references/review-gate.md`. Judge against reference images and against the source text as ground truth.
-3. **Fix named defects, run once more, stop.** After two rounds that fail, ship no image or say what blocks it. Do not average scores. Report per image.
-4. Video adds a frame check: snapshot 3 moments, read them at phone size, `ffprobe` size and duration.
+## 5. Orca chats and `earshot`
 
-Scores vary by plus or minus one between runs of the same image. A single 7 against an 8 is not a difference. Compare across several fixtures.
+Follow this flow for any visual in an Orca chat or `earshot` reply.
+
+1. Generate a Mode 1 sparse still via `visual-studio` first and verify it against all 5 checks in `references/review-gate.md`.
+2. When using `earshot`, pass the verified image path to `earshot run --format auto --visual-file <abs-path>`. Never pass `--visual` manually and never use retired `earshot` `src/explain-*.ts` HTML cards.
+3. When not using `earshot`, display the verified Mode 1 PNG via `orca-chat-visuals` `<img src="...">`. Never let `orca-chat-visuals` draw dense hand-coded SVG box walls.
 
 ## 6. Hand-off
 
-Report the absolute paths of the PNG or MP4, the bare frame, the director lines, the gate result per image, and what was not run. Social drafts need media attached, so a post image or clip is delivered with its draft. Do not commit MP4s.
+Report these items when finishing a visual task.
 
-## 7. What not to do
+- Absolute paths of every final PNG, MP4, GIF, or sampled frame.
+- Mode used (Mode 1 or Mode 2) plus backend script when Mode 2 ran.
+- Word-count result and character-for-character fact audit verdict.
+- Any checks that could not run, with host or tool blockers named plainly.
 
-- Do not copy sub-skill content into this one. Link to it.
-- Do not edit upstream-managed skills (`hyperframes*`, `media-use`, `reverse-any-video`). The CLI updates overwrite them.
-- Do not start a render before the director lines exist.
-- Do not use video because a skill exists for it. Section 2, line 5.
+Attach finished media alongside social drafts. Do not commit heavy MP4s to git unless Max asks. Benchmark numbers live in `references/experiment-2026-11-18.md`.
