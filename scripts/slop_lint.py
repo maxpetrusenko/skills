@@ -6,11 +6,11 @@ Stdlib only. Importable and executable as a CLI.
 Severity tiers:
   BLOCK (non-zero exit unless --warn-only):
     - Literal em-dash (U+2014) or en-dash (U+2013)
-    - Semicolons (;) on prose surfaces (email, medium, studio, docs, x, slack; skipped on skill)
+    - Semicolons (;) on prose surfaces (email, medium, studio, docs, x, slack, reddit, hn, bluesky, ig, sms; skipped on skill)
     - Contrast-pivot templates ("not just ..., but ...", "it's not ..., it's ...",
-      "more than just ...")
-    - Sycophantic openers at start of text/paragraph ("Great point!", "Absolutely,",
-      "Love this.", "Spot on!", "That's a great question")
+      "more than just ...", "This isn't X. It's Y.")
+    - Sycophantic openers at start of text/paragraph ("Great point!", "Great question!",
+      "Absolutely,", "Love this", "Spot on!", "That's a great question")
     - Banned AI-slop buzzwords (delve, tapestry, leverage, seamless, robust,
       elevate, game-changer, paradigm shift, holistic, underscores/underscored/underscoring,
       foster, nuanced, additionally, comprehensive, crucial, facilitate, furthermore,
@@ -20,14 +20,14 @@ Severity tiers:
       "Next[,] I'll", "Finally[,] I'll")
 
   WARN (non-blocking by default; printed as WARN:):
-    - Literal-safe buzzword warning (landscape)
+    - Literal-safe buzzword warnings (landscape; noun/metaphor wedge)
     - Heuristic Rule-of-Three lists (comma-separated 3-item abstract noun/clause triads)
     - Balanced concession clauses ("While ..., ...")
     - Mic-drop closers ("And that's the point.", "That's the real takeaway.", "Full stop.")
     - Copywriter idioms ("Here's the thing:", "Let's unpack", "At the end of the day")
     - Caveat closers ("a small gap", "a minor limitation", ", sure, but")
     - Prose-rhythm checks (ONLY on email, medium, studio, docs when >= 60 words):
-      comma density > 5.5/100w, marathon sentence > 32w, flat sentence rhythm
+      comma density > 5.5/100w, marathon sentence > 38w, flat sentence rhythm
       (SD < 5.0w when >= 4 sentences), or zero short (<12w) sentence in >= 80w blocks
     - Long-form structural checks (ONLY on email, medium, studio, docs):
       conveyor-belt "I'll" starter chain (rhythm:conveyor-belt), paragraph-level
@@ -51,13 +51,32 @@ VALID_SURFACES: tuple[str, ...] = (
     "email",
     "x",
     "slack",
+    "reddit",
+    "hn",
+    "bluesky",
+    "ig",
+    "sms",
     "medium",
     "studio",
     "docs",
     "skill",
 )
 RHYTHM_SURFACES: frozenset[str] = frozenset({"email", "medium", "studio", "docs"})
-PROSE_SURFACES: frozenset[str] = frozenset({"email", "medium", "studio", "docs", "x", "slack"})
+PROSE_SURFACES: frozenset[str] = frozenset(
+    {
+        "email",
+        "medium",
+        "studio",
+        "docs",
+        "x",
+        "slack",
+        "reddit",
+        "hn",
+        "bluesky",
+        "ig",
+        "sms",
+    }
+)
 
 # ---------------------------------------------------------------------------
 # Data structures
@@ -126,10 +145,19 @@ CONTRAST_PIVOT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "contrast-pivot:more-than-just",
         re.compile(r"\bmore\s+than\s+just\b", re.IGNORECASE),
     ),
+    (
+        "contrast-pivot:two-sentence",
+        re.compile(
+            r"\b(?:this|that|it)(?:(?:'|\u2019)s\s+not|\s+(?:isn(?:'|\u2019)t|is\s+not))\s+"
+            r"[^.!?\n]{1,60}[.!?]\s+(?:it|that)(?:'|\u2019)s\s+",
+            re.IGNORECASE,
+        ),
+    ),
 )
 
 SYCOPHANTIC_OPENER_RE = re.compile(
-    r"^(?:\s*)(great\s+point[!.,]|absolutely[!.,]|love\s+this[!.,]|spot\s+on[!.,]|that(?:'|\u2019|\s+i)s\s+a\s+great\s+question\b)",
+    r"^(?:\s*)((?:great\s+point|great\s+question|absolutely|love\s+this|spot\s+on)(?:[!.,]|(?=\s|$))"
+    r"|that(?:'|\u2019|\s+i)s\s+a\s+great\s+question\b)",
     re.IGNORECASE,
 )
 
@@ -197,8 +225,11 @@ BANNED_BUZZWORD_RE = re.compile(
     re.IGNORECASE,
 )
 
-# WARN: Literal-safe buzzwords.
-WARN_BUZZWORD_RE = re.compile(r"\b(landscapes?)\b", re.IGNORECASE)
+# WARN: Literal-safe buzzwords and narrow noun/metaphor bans ("getting wedged"/"wedged" never match).
+WARN_BUZZWORD_RE = re.compile(
+    r"\b(landscapes?|(?:a|the|strategic|market)\s+wedge)\b",
+    re.IGNORECASE,
+)
 
 # BLOCK: Tricolon summary closers (evaluated on the final sentence of each paragraph).
 ITEM_PHRASE = r"(?!which\b|that\b|while\b|because\b)[A-Za-z0-9_'-]+(?:\s+[A-Za-z0-9_'-]+){0,3}"
@@ -234,13 +265,14 @@ RULE_OF_THREE_RE = re.compile(
 # WARN: Balanced concession clauses ("While ..., ...").
 CONCESSION_RE = re.compile(
     r"(?:^|(?<=[.!?]\s))While\s+[^\n.!?]{5,120},\s+",
+    re.IGNORECASE,
 )
 
 # WARN: Mic-drop closers.
 MIC_DROP_RE = re.compile(
-    r"(?:and\s+that(?:'|\u2019|\s+i)s\s+the\s+point\.|"
-    r"that(?:'|\u2019|\s+i)s\s+the\s+real\s+takeaway\.|"
-    r"\bfull\s+stop\.)",
+    r"(?:\band\s+that(?:'|\u2019|\s+i)s\s+the\s+point\b[.!?]?|"
+    r"\bthat(?:'|\u2019|\s+i)s\s+the\s+real\s+takeaway\b[.!?]?|"
+    r"\bfull\s+stop\b[.!?]?)",
     re.IGNORECASE,
 )
 
@@ -262,6 +294,13 @@ CONTRACTION_RE = re.compile(
     r"\b[A-Za-z]+(?:'|\u2019)(?:ll|re|ve|m|d|t|s)\b",
     re.IGNORECASE,
 )
+
+# Code-span and identifier masks for phrase-echo exemption.
+ECHO_CODE_SPAN_RE = re.compile(r"`[^`\n]+`")
+ECHO_IDENT_RE = re.compile(
+    r"\b(?:[A-Za-z0-9]+_[A-Za-z0-9_]+|[a-z]+[A-Z][A-Za-z0-9]*|[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*)\b"
+)
+ECHO_TOKEN_RE = re.compile(r"\x00|[A-Za-z0-9]+(?:['\u2019-][A-Za-z0-9]+)*")
 
 # WARN (long-form surfaces only): Close-range phrase echoes stopwords.
 ECHO_STOPWORDS: frozenset[str] = frozenset(
@@ -533,17 +572,25 @@ def _lint_prose_rhythm(
             )
 
     # Structural check B: Close-range 2-word non-stopword phrase echoes (within 40 words).
-    tokens: list[tuple[str, int]] = []
+    # Mask backticked code spans, snake_case, and camelCase/PascalCase identifiers first
+    # using a barrier sentinel (\x00) so masked tokens never bridge neighboring words.
+    tokens: list[tuple[str | None, int]] = []
     for line_no, text in prose_lines:
-        for m in WORD_RE.finditer(text):
-            tokens.append((m.group(0).lower().replace("\u2019", "'"), line_no))
+        masked = ECHO_CODE_SPAN_RE.sub(" \x00 ", text)
+        masked = ECHO_IDENT_RE.sub(" \x00 ", masked)
+        for m in ECHO_TOKEN_RE.finditer(masked):
+            tok = m.group(0)
+            if tok == "\x00":
+                tokens.append((None, line_no))
+            else:
+                tokens.append((tok.lower().replace("\u2019", "'"), line_no))
 
     last_seen: dict[tuple[str, str], int] = {}
     reported_echoes: set[tuple[str, str]] = set()
     for i in range(len(tokens) - 1):
         w1, line1 = tokens[i]
         w2, _ = tokens[i + 1]
-        if w1 in ECHO_STOPWORDS or w2 in ECHO_STOPWORDS:
+        if w1 is None or w2 is None or w1 in ECHO_STOPWORDS or w2 in ECHO_STOPWORDS:
             continue
         bigram = (w1, w2)
         prev_idx = last_seen.get(bigram)
@@ -603,9 +650,9 @@ def _lint_prose_rhythm(
             )
         )
 
-    # 2. Marathon sentence > 32 words.
+    # 2. Marathon sentence > 38 words.
     for line_no, sent, wcount in sentences:
-        if wcount > 32:
+        if wcount > 38:
             snippet = sent[:80] + ("..." if len(sent) > 80 else "")
             findings.append(
                 Finding(
@@ -613,7 +660,7 @@ def _lint_prose_rhythm(
                     rule="rhythm:marathon-sentence",
                     line=line_no,
                     match=snippet,
-                    message=f"Marathon sentence ({wcount} words, threshold > 32): {snippet!r}",
+                    message=f"Marathon sentence ({wcount} words, threshold > 38): {snippet!r}",
                     source=source,
                 )
             )
