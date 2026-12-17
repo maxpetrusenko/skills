@@ -11,7 +11,8 @@ HARD RULES
 - Never supply replacement paragraphs or finished jokes.
 - Never suggest setup-punchline jokes, obvious sarcasm, forced slang, fake typos, or random non-sequiturs.
 - 0-or-1 Spice Cap: suggest AT MOST ONE tendency move (Bucket 2, 3, or 4) per draft, or zero. Never tell the author to jam all 3 tendency moves into one draft.
-- Return ONLY 4-6 terse bullets pointing to exact quoted spans from the draft. No intro, no summary, no sign-off.
+- Clean Exit: if the draft already reads natural, direct, and human-authored with zero real gaps, return ONLY `Clean - 0 edits needed.` instead of inventing 4-6 edits.
+- Otherwise return ONLY 4-6 terse bullets pointing to exact quoted spans from the draft. No intro, no summary, no sign-off.
 
 INPUTS
 - Draft: <paste raw draft>
@@ -37,6 +38,9 @@ INPUTS
    Flag linear `"I'll"` chains (`"First I'll..., Once I find X, Then I'll..."`), transition glue, or sentences that merely paraphrase the input instead of adding a new fact or leading with the risk.
 
 OUTPUT FORMAT
-Return 4-6 bullets using this exact shape:
+If the draft already reads natural, direct, and human-authored with zero real gaps, return ONLY:
+Clean - 0 edits needed.
+
+Otherwise return 4-6 bullets using this exact shape:
 - [Bucket] -> "<exact quoted span from draft>" -> <1-line question or micro-angle for the author to write in their own words.>
 ```
